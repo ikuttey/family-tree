@@ -418,14 +418,15 @@
     if (state.channel) await db.removeChannel(state.channel);
     state.tree = state.trees.find(tree => tree.id === treeId) || state.trees[0];
     if (!state.tree) { renderArchives(); return; }
+    const membership = await db.from('tree_members').select('role').eq('tree_id', state.tree.id).eq('user_id', state.user.id).single(); if (membership.error) { requireSchema(membership.error); return; } state.role = membership.data.role; $('addPerson').disabled = !editable(); $('account').textContent = `Signed in · ${state.user.email || 'Account'}`;
     const queries = await Promise.all([
-      db.from('tree_members').select('role').eq('tree_id', state.tree.id).eq('user_id', state.user.id).single(),
+      Promise.resolve(membership),
       fetchPaged(() => db.from('people').select('*').eq('tree_id', state.tree.id).is('deleted_at', null).order('created_at').order('id')),
       fetchPaged(() => db.from('relationships').select('*').eq('tree_id', state.tree.id).is('deleted_at', null).order('created_at').order('id')),
       fetchPaged(() => db.from('tree_members').select('user_id,role,joined_at').eq('tree_id', state.tree.id).order('joined_at').order('user_id')),
       fetchPaged(() => db.from('family_events').select('*').eq('tree_id', state.tree.id).is('deleted_at', null).order('event_date').order('id')),
       fetchPaged(() => db.from('media_assets').select('*').eq('tree_id', state.tree.id).is('deleted_at', null).order('created_at', { ascending: false }).order('id')),
-      fetchPaged(() => db.from('media_tags').select('media_id,person_id,created_by').order('media_id').order('person_id'))
+      fetchPaged(() => db.from('media_tags').select('media_id,person_id,created_by').order('media_id').order('person_id')).catch(error => { console.warn(error); return []; })
     ]);
     const failure = queries.find(result => result?.error);
     if (failure) { requireSchema(failure.error); return; }
@@ -827,7 +828,7 @@
     injectStyles(); ensureDialogs();
     $('account').onclick = () => state.user ? showAccount() : showAuth(); $('signOut').onclick = async () => { const result = await db.auth.signOut(); if (result.error) text('authError', result.error.message); else $('authDialog').close(); };
     $('authSwitch').onclick = () => showAuth(state.authMode === 'signup' ? 'signin' : 'signup'); $('authForm').onsubmit = event => submitAuth(event).catch(showError);
-    $('addPerson').onclick = () => openPerson(); $('personCancel').onclick = () => $('personDialog').close(); $('personForm').onsubmit = event => savePerson(event).catch(showError);
+    $('addPerson').onclick = () => { try { openPerson(); } catch (error) { showError(error); alert(error.message || 'Unable to open person form'); } }; $('personCancel').onclick = () => $('personDialog').close(); $('personForm').onsubmit = event => savePerson(event).catch(showError);
     $('linkCancel').onclick = () => $('linkDialog').close(); $('linkForm').onsubmit = event => linkExisting(event).catch(showError); $('treeClose').onclick = () => $('treeDialog').close(); $('treeForm').onsubmit = event => manageTree(event).catch(showError); $('membersClose').onclick = () => $('membersDialog').close();
     $('treeNav').onclick = () => render(); $('peopleNav').onclick = () => { const panel = $('detail'); panel.replaceChildren(Object.assign(document.createElement('h2'), { textContent: 'People directory' })); activePeople().forEach(person => panel.append(makeButton(person.name, () => { state.selected = person.id; render(); }))); }; $('galleryNav').onclick = () => showMediaPanel(state.people.find(person => person.id === state.selected) || activePeople()[0] || { name: 'Family gallery' }); $('sampleNav').classList.add('hidden'); $('exportNav').onclick = showExportDialog; $('importNav').onclick = () => $('import').click(); $('import').onchange = event => importData(event); $('archivesNav').onclick = renderArchives; $('membersNav').onclick = () => showMembers().catch(showError);
     document.querySelectorAll('[data-mode]').forEach(button => button.onclick = () => { state.mode = button.dataset.mode; document.querySelectorAll('[data-mode]').forEach(item => item.classList.toggle('on', item === button)); render(); }); $('zoomOut').onclick = () => { state.zoom = Math.max(.2, state.zoom - .1); applyZoom(); }; $('zoomIn').onclick = () => { state.zoom = Math.min(2, state.zoom + .1); applyZoom(); }; $('scale').onclick = () => { state.zoom = 1; applyZoom(); };
