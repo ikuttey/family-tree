@@ -366,7 +366,7 @@
   function visibleIds() {
     const people = activePeople(); if (state.mode === 'all' || !state.selected) return new Set(people.map(person => person.id));
     const result = new Set([state.selected]); const directions = state.mode === 'both' ? ['up', 'down'] : [state.mode === 'ancestors' ? 'up' : 'down']; const queue = [{ id: state.selected, depth: 0 }];
-    while (queue.length) { const current = queue.shift(); if (state.collapsed.has(current.id) && current.depth > 0) continue; neighbours(current.id).forEach(edge => { if (edge.direction === 'side' || directions.includes(edge.direction)) { if (!result.has(edge.id)) { result.add(edge.id); queue.push({ id: edge.id, depth: current.depth + 1 }); } } }); }
+    for (let cursor=0; cursor<queue.length; cursor++) { const current = queue[cursor]; if (state.collapsed.has(current.id) && current.depth > 0) continue; neighbours(current.id).forEach(edge => { if (edge.direction === 'side' || directions.includes(edge.direction)) { if (!result.has(edge.id)) { result.add(edge.id); queue.push({ id: edge.id, depth: current.depth + 1 }); } } }); }
     return result;
   }
   function getLevels(ids) {
@@ -423,15 +423,59 @@
   }
   function render() {
     const tree = $('tree'); if (!tree) return; tree.replaceChildren();
-    const people = activePeople(); if (!state.tree) { tree.append(Object.assign(document.createElement('div'), { className: 'empty', textContent: 'Create or join a family archive to begin.' })); return; }
+    const people = activePeople(); people.forEach(person => { delete person._x; delete person._y; }); if (!state.tree) { tree.append(Object.assign(document.createElement('div'), { className: 'empty', textContent: 'Create or join a family archive to begin.' })); return; }
     if (!people.length) { tree.append(Object.assign(document.createElement('div'), { className: 'empty', textContent: editable() ? 'Add your first family member.' : 'No family members have been added yet.' })); return; }
     const ids = visibleIds(); const levels = getLevels(ids); const rows = {}; const positions = {};
     people.filter(person => ids.has(person.id)).forEach(person => { const level = levels[person.id] || 0; (rows[level] ||= []).push(person); });
     orderFamilyRows(rows, levels);
     const width = Math.max(700, ...Object.values(rows).map(row => row.length * 165 + 60)); const height = Math.max(580, (Math.max(0, ...Object.keys(rows).map(Number)) + 1) * 180 + 60); tree.style.width = `${width}px`; tree.style.height = `${height}px`;
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('width', width); svg.setAttribute('height', height); svg.style.position = 'absolute'; tree.append(svg);
-    Object.entries(rows).forEach(([level, row]) => row.forEach((person, index) => { const x = (width - row.length * 165) / 2 + index * 165 + 15; const y = 35 + Number(level) * 180; person._x = x; person._y = y; positions[person.id] = [x, y]; const card = document.createElement('div'); card.className = `person${state.selected === person.id ? ' active' : ''}${state.highlightIds.has(person.id) ? ' path-highlight' : ''}`; card.style.left = `${x}px`; card.style.top = `${y}px`; card.title = person.dhivehi_name || person.name; card.setAttribute('role', 'button'); card.tabIndex = 0; card.setAttribute('aria-label', `Open profile for ${person.name}`); const image = person.photo_url ? Object.assign(document.createElement('img'), { src: person.photo_url, alt: person.name }) : Object.assign(document.createElement('div'), { textContent: safe(person.name).slice(0, 1).toUpperCase() }); image.className = 'avatar'; if (image.tagName === 'IMG') { image.loading = 'lazy'; image.decoding = 'async'; } image.setAttribute('aria-hidden', 'true'); card.append(image, Object.assign(document.createElement('b'), { textContent: person.name }), Object.assign(document.createElement('small'), { textContent: person.birth || 'Birth year unknown' })); const select = () => { state.selected = person.id; render(); }; card.onclick = select; card.onkeydown = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(); } }; tree.append(card); }));
-    state.links.filter(link => !link.deleted_at).forEach(link => { const a = positions[link.parent_id], b = positions[link.child_id]; if (!a || !b) return; const path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', SYMMETRIC_TYPES.has(link.relationship_type) ? `M${a[0]+72} ${a[1]+62} L${b[0]+72} ${b[1]+62}` : `M${a[0]+72} ${a[1]+124} V${(a[1]+124+b[1])/2} H${b[0]+72} V${b[1]}`); path.setAttribute('stroke', state.highlightLinks.has(link.id) ? '#ffd27e' : SYMMETRIC_TYPES.has(link.relationship_type) ? '#c49d72' : '#4b9c91'); path.setAttribute('fill', 'none'); path.setAttribute('stroke-width', state.highlightLinks.has(link.id) ? '4' : '2'); path.classList.toggle('path-highlight', state.highlightLinks.has(link.id)); svg.append(path); });
+    Object.entries(rows).forEach(([level, row]) => row.forEach((person, index) => { const x = (width - row.length * 165) / 2 + index * 165 + 15; const y = 35 + Number(level) * 180; person._x = x; person._y = y; positions[person.id] = [x, y]; const card = document.createElement('div'); card.className = `person${state.selected === person.id ? ' active' : ''}${state.highlightIds.has(person.id) ? ' path-highlight' : ''}`; card.style.contentVisibility = 'auto'; card.style.containIntrinsicSize = '145px 124px'; card.style.left = `${x}px`; card.style.top = `${y}px`; card.title = person.dhivehi_name || person.name; card.setAttribute('role', 'button'); card.tabIndex = 0; card.setAttribute('aria-label', `Open profile for ${person.name}`); const image = person.photo_url ? Object.assign(document.createElement('img'), { src: person.photo_url, alt: person.name }) : Object.assign(document.createElement('div'), { textContent: safe(person.name).slice(0, 1).toUpperCase() }); image.className = 'avatar'; if (image.tagName === 'IMG') { image.loading = 'lazy'; image.decoding = 'async'; } image.setAttribute('aria-hidden', 'true'); card.append(image, Object.assign(document.createElement('b'), { textContent: person.name }), Object.assign(document.createElement('small'), { textContent: person.birth || 'Birth year unknown' })); const select = () => { state.selected = person.id; render(); }; card.onclick = select; card.onkeydown = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(); } }; tree.append(card); }));
+    const ns = 'http://www.w3.org/2000/svg';
+    const links = state.links.filter(link => !link.deleted_at && positions[link.parent_id] && positions[link.child_id]);
+    const marriages = new Map();
+    const pairKey = (a,b) => [a,b].sort().join(':');
+    const draw = (d, color, dashed, label, highlighted) => {
+      const path = document.createElementNS(ns,'path');
+      path.setAttribute('d',d); path.setAttribute('stroke',highlighted?'#ffd27e':color);
+      path.setAttribute('fill','none'); path.setAttribute('stroke-width',highlighted?'4':'2');
+      if(dashed) path.setAttribute('stroke-dasharray','6 4');
+      const title = document.createElementNS(ns,'title'); title.textContent=label; path.append(title);
+      svg.append(path);
+    };
+    for(const link of links) {
+      if(!SYMMETRIC_TYPES.has(link.relationship_type)) continue;
+      const a=positions[link.parent_id], b=positions[link.child_id];
+      const left=a[0]<=b[0]?a:b, right=left===a?b:a;
+      const adjacent=a[1]===b[1] && right[0]-left[0]<=170;
+      const y=left[1]+62;
+      const d=adjacent ? `M${left[0]+145} ${y} H${right[0]}` : `M${a[0]+72} ${a[1]} V${Math.min(a[1],b[1])-12} H${b[0]+72} V${b[1]}`;
+      draw(d,'#c49d72',link.relationship_type==='former_spouse',TYPE_LABELS[link.relationship_type],state.highlightLinks.has(link.id));
+      if(adjacent && link.relationship_type==='spouse') marriages.set(pairKey(link.parent_id,link.child_id),[(left[0]+145+right[0])/2,y]);
+    }
+    const byChild=new Map();
+    for(const link of links) {
+      if(!PARENT_TYPES.has(link.relationship_type)) continue;
+      if(!byChild.has(link.child_id)) byChild.set(link.child_id,[]);
+      byChild.get(link.child_id).push(link);
+    }
+    for(const [childId, group] of byChild) {
+      const b=positions[childId], used=new Set();
+      const biological=group.filter(link=>link.relationship_type==='parent');
+      if(biological.length===2) {
+        const [one,two]=biological, joint=marriages.get(pairKey(one.parent_id,two.parent_id));
+        if(joint && b[1]>joint[1]+62) {
+          const mid=(joint[1]+62+b[1])/2;
+          draw(`M${joint[0]} ${joint[1]} V${mid} H${b[0]+72} V${b[1]}`,'#4b9c91',false,'Shared biological parents',state.highlightLinks.has(one.id)||state.highlightLinks.has(two.id));
+          used.add(one.id); used.add(two.id);
+        }
+      }
+      for(const link of group) {
+        if(used.has(link.id)) continue;
+        const a=positions[link.parent_id], mid=(a[1]+124+b[1])/2;
+        draw(`M${a[0]+72} ${a[1]+124} V${mid} H${b[0]+72} V${b[1]}`,'#4b9c91',link.relationship_type!=='parent',TYPE_LABELS[link.relationship_type]||link.relationship_type,state.highlightLinks.has(link.id));
+      }
+    }
     svg.setAttribute('aria-hidden', 'true');
     detail(); applyZoom(); renderMiniMap();
   }
