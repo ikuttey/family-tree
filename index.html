@@ -68,6 +68,7 @@ html[dir="rtl"] input[type=email],html[dir="rtl"] input[type=password]{direction
       <input id="import" type="file" accept="application/json,.json,.zip,.ged,.gedcom,text/plain" hidden>
       <button id="membersNav" class="hidden">Manage members</button>
       <button id="archivesNav">Family archives</button>
+      <button id="privacyHelpNav" type="button">Privacy and help</button>
       <p id="notice" class="notice">Configure Supabase to connect your family archive.</p>
     </aside>
     <section id="canvas">
@@ -370,6 +371,10 @@ document.getElementById('languageSwitch').addEventListener('click',()=>setLangua
 setLanguage(lang);
 new MutationObserver(records=>{for(const record of records){if(record.type==='characterData')apply(record.target);else for(const node of record.addedNodes)apply(node);}}).observe(document.body,{subtree:true,childList:true,characterData:true});
 })();
+</script>
+<dialog id="privacyHelpDialog" aria-labelledby="privacyHelpTitle"><h2 id="privacyHelpTitle">Privacy and help</h2><p class="muted">Draft community guidelines — pending operator approval.</p><details open><summary>Privacy</summary><p>Family records, account information and uploaded media are processed to provide the family archive. The website uses GitHub Pages and Supabase. Access is intended to be limited by archive membership and permissions. Authorized members may export records they can access. Do not assume that an exported copy can be recalled.</p><p>Use the account controls to request account deletion. Ask your archive administrator to correct or remove a family record. Deleting an account may not remove shared family records or copies held by others.</p></details><details><summary>Terms of use</summary><p>Only add information you have permission or another appropriate basis to share. Do not upload unlawful material, impersonate others, harass relatives or publish private records without authorization. Respect archive access permissions and protect your account credentials.</p></details><details><summary>Children and consent</summary><p>Obtain appropriate parent or guardian permission before adding identifiable information or photographs of children. Avoid sharing addresses, school details, identity documents or other unnecessary sensitive information. Ask living relatives before adding their photographs or private details.</p></details><details><summary>Report or correct a record</summary><p>Contact your archive administrator privately with the profile name, the issue and the requested correction. Do not include sensitive documents in public GitHub issues. A dedicated operator contact and reporting workflow are pending.</p></details><details><summary>Help centre</summary><p>Sign in and create or join an archive. Use Add person to create a profile, then choose a relationship to connect relatives. Use the relationship calculator to explore connections. Export a backup before major edits. Use the account menu to reset your password and the language button to switch languages.</p></details><form method="dialog"><button>Close</button></form></dialog>
+<script>
+document.getElementById('privacyHelpNav').addEventListener('click',()=>document.getElementById('privacyHelpDialog').showModal());
 </script>
 </body>
 </html>
