@@ -184,29 +184,62 @@
     if(!upcoming.length) birthdays.append('No upcoming birthdays with complete recorded dates.');
     panel.append(makeButton('Open notifications',()=>showNotifications().catch(showError)));
   }
+  let notificationBusy=false, notificationScope='', notificationItems=[];
+  function notificationKey() { return state.user && state.tree ? 'family-notifications-v1:'+state.user.id+':'+state.tree.id : ''; }
+  function notificationReads() {
+    try { return JSON.parse(localStorage.getItem(notificationKey())||'{}')||{}; } catch { return {}; }
+  }
+  function markNotifications(ids) {
+    const key=notificationKey(); if(!key)return;
+    const reads=notificationReads(); for(const id of ids) reads[id]=Date.now();
+    for(const id of Object.keys(reads)) if(reads[id]<Date.now()-90*86400000) delete reads[id];
+    try { localStorage.setItem(key,JSON.stringify(reads)); } catch { notify('Could not save read status on this device.','error'); }
+    updateNotificationBadge();
+  }
+  function updateNotificationBadge() {
+    const button=$('notificationsNav'); if(!button)return;
+    const reads=notificationReads(), count=notificationScope===notificationKey()?notificationItems.filter(item=>!reads[item.id]).length:0;
+    button.textContent=count?'Notifications ('+count+')':'Notifications';
+  }
+  async function refreshNotifications() {
+    const scope=notificationKey(); if(!scope||notificationBusy)return;
+    notificationBusy=true;
+    const treeId=state.tree.id, items=[];
+    try {
+      for(const item of upcomingBirthdays()) items.push({id:'birthday:'+item.person.id+':'+item.next.getFullYear(),label:item.person.name+' · '+(item.days===0?'Birthday today':'Birthday in '+item.days+' days'),action:()=>openDashboardPerson(item.person)});
+      if(admin()) {
+        const [claims,connections]=await Promise.all([
+          db.from('profile_claims').select('id,status,created_at').eq('tree_id',treeId).eq('status','pending'),
+          db.from('tree_connections').select('id,status,created_at').eq('target_tree_id',treeId).eq('status','pending')
+        ]);
+        if(claims.error||connections.error) throw Error('Unable to refresh administrative notifications.');
+        for(const claim of claims.data||[]) items.push({id:'claim:'+claim.id,label:'Pending profile claim',action:()=>showClaims().catch(showError)});
+        for(const connection of connections.data||[]) items.push({id:'connection:'+connection.id,label:'Incoming tree connection request',action:()=>openConnections()});
+      }
+      if(notificationKey()!==scope)return;
+      notificationScope=scope;notificationItems=items;updateNotificationBadge();
+    } finally { notificationBusy=false; }
+  }
   async function showNotifications() {
-    if(!state.user) return showAuth();
-    const panel=$('detail');dashboardHeading(panel,'Notifications','Current archive reminders and pending requests.');
-    panel.append(makeButton('Refresh',()=>showNotifications().catch(showError)),makeButton('Dashboard',showDashboard));
-    if(!state.tree) return;
-    const treeId=state.tree.id,userId=state.user.id;
-    const birthdays=dashboardSection(panel,'Birthday reminders');
-    const upcoming=upcomingBirthdays();
-    for(const item of upcoming) birthdays.append(makeButton(item.person.name+' · '+(item.days===0?'Today':'In '+item.days+' days'),()=>openDashboardPerson(item.person)));
-    if(!upcoming.length) birthdays.append('No upcoming birthdays.');
-    if(!admin()) return;
-    const requests=dashboardSection(panel,'Administrative requests');
-    requests.append('Checking pending requests…');
-    const [claims,connections]=await Promise.all([
-      db.from('profile_claims').select('id',{count:'exact',head:true}).eq('tree_id',treeId).eq('status','pending'),
-      db.from('tree_connections').select('id',{count:'exact',head:true}).eq('target_tree_id',treeId).eq('status','pending')
-    ]);
-    if(state.tree?.id!==treeId || state.user?.id!==userId || !requests.isConnected) return;
-    requests.replaceChildren(Object.assign(document.createElement('h3'),{textContent:'Administrative requests'}));
-    if(claims.error) requests.append('Profile claims could not be checked. ');
-    else requests.append(makeButton((claims.count||0)+' pending profile claims',()=>showClaims().catch(showError)));
-    if(connections.error) requests.append('Connection requests could not be checked.');
-    else requests.append(makeButton((connections.count||0)+' incoming connection requests',()=>openConnections()));
+    if(!state.user)return showAuth();
+    const panel=$('detail'), scope=notificationKey();
+    dashboardHeading(panel,'Notifications','Birthday reminders and pending requests. Read status is saved on this browser.');
+    const section=dashboardSection(panel,'Current notifications');
+    section.append('Checking notifications…');
+    let failed=false;
+    try { await refreshNotifications(); } catch { failed=true; }
+    if(notificationKey()!==scope||!section.isConnected)return;
+    section.replaceChildren(Object.assign(document.createElement('h3'),{textContent:'Current notifications'}));
+    panel.append(makeButton('Refresh',()=>showNotifications().catch(showError)),makeButton('Mark all as read',()=>{markNotifications(notificationItems.map(i=>i.id));showNotifications().catch(showError);}),makeButton('Dashboard',showDashboard));
+    if(failed)section.append('Some notifications could not be refreshed. Try again.');
+    const reads=notificationReads(), items=notificationScope===scope?notificationItems:[];
+    for(const item of items) {
+      const row=document.createElement('div');row.className='relationship-card';
+      row.append(makeButton((reads[item.id]?'':'Unread · ')+item.label,()=>{markNotifications([item.id]);item.action();}));
+      if(!reads[item.id])row.append(makeButton('Mark as read',()=>{markNotifications([item.id]);showNotifications().catch(showError);}));
+      section.append(row);
+    }
+    if(!items.length&&!failed)section.append('No current notifications.');
   }
 
   function ensureAdvancedFields() {
@@ -303,6 +336,7 @@
   }
 
   function setSignedOut() {
+    notificationScope=''; notificationItems=[]; if ($('notificationsNav')) $('notificationsNav').textContent='Notifications';
     if (state.channel && db) { const channel = state.channel; state.channel = null; setTimeout(() => db.removeChannel(channel).catch(() => {}), 0); }
     if ($('account')) $('account').textContent = 'Sign in';
     state.session = state.user = state.tree = state.role = null;
@@ -830,5 +864,7 @@
   }
   setInterval(() => renewPhotos().catch(console.warn), 60000);
   document.addEventListener('visibilitychange', () => renewPhotos().catch(console.warn));
+  setInterval(()=>{if(!document.hidden)refreshNotifications().catch(console.warn);},60000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshNotifications().catch(console.warn);});
   init().catch(requireSchema);
 })();
