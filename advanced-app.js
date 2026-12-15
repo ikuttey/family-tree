@@ -495,26 +495,21 @@
     for (let cursor=0; cursor<queue.length; cursor++) { const current = queue[cursor]; if (state.collapsed.has(current.id) && current.depth > 0) continue; neighbours(current.id).forEach(edge => { if (edge.direction === 'side' || directions.includes(edge.direction)) { if (!result.has(edge.id)) { result.add(edge.id); queue.push({ id: edge.id, depth: current.depth + 1 }); } } }); }
     return result;
   }
-  function getLevels(ids) {
-    const levels = Object.fromEntries([...ids].map(id => [id, 0]));
-    const children = new Map(), indegree = new Map([...ids].map(id => [id, 0]));
-    for (const link of endpointLinks()) {
-      if (!ids.has(link.parent_id) || !ids.has(link.child_id)) continue;
-      if (!children.has(link.parent_id)) children.set(link.parent_id, []);
-      children.get(link.parent_id).push(link.child_id);
-      indegree.set(link.child_id, indegree.get(link.child_id) + 1);
-    }
-    const queue = [...ids].filter(id => indegree.get(id) === 0);
-    for (let i = 0; i < queue.length; i++) {
-      const id = queue[i];
-      for (const child of children.get(id) || []) {
-        levels[child] = Math.max(levels[child], levels[id] + 1);
-        indegree.set(child, indegree.get(child) - 1);
-        if (indegree.get(child) === 0) queue.push(child);
-      }
-    }
-    for(let pass=0;pass<ids.size;pass++){let changed=false;for(const l of state.links){if(l.deleted_at||!ids.has(l.parent_id)||!ids.has(l.child_id))continue;if(SYMMETRIC_TYPES.has(l.relationship_type)){const n=Math.max(levels[l.parent_id],levels[l.child_id]);if(levels[l.parent_id]!==n||levels[l.child_id]!==n){levels[l.parent_id]=levels[l.child_id]=n;changed=true;}}else if(PARENT_TYPES.has(l.relationship_type)&&levels[l.child_id]<=levels[l.parent_id]){levels[l.child_id]=levels[l.parent_id]+1;changed=true;}}if(!changed)break;}
-    return levels;
+  function validatedPreviewLinks(ids) {
+    const seen=new Set(), accepted=[], children=new Map();
+    const reaches=(start,target)=>{const queue=[start],visited=new Set(queue);for(let i=0;i<queue.length;i++){if(queue[i]===target)return true;for(const next of children.get(queue[i])||[])if(!visited.has(next)){visited.add(next);queue.push(next);}}return false;};
+    for(const l of state.links){if(l.deleted_at||!ids.has(l.parent_id)||!ids.has(l.child_id)||l.parent_id===l.child_id)continue;const symmetric=SYMMETRIC_TYPES.has(l.relationship_type);if(!symmetric&&!PARENT_TYPES.has(l.relationship_type))continue;const pair=symmetric?[l.parent_id,l.child_id].sort():[l.parent_id,l.child_id];const key=[l.relationship_type,...pair].join(':');if(seen.has(key))continue;if(!symmetric){if(reaches(l.child_id,l.parent_id))continue;if(!children.has(l.parent_id))children.set(l.parent_id,[]);children.get(l.parent_id).push(l.child_id);}seen.add(key);accepted.push(l);}
+    return accepted;
+  }
+  function getLevels(ids, links=validatedPreviewLinks(ids)) {
+    const groups=new Map([...ids].map(id=>[id,id]));
+    const root=id=>{while(groups.get(id)!==id)id=groups.get(id);return id;};
+    const parents=links.filter(l=>PARENT_TYPES.has(l.relationship_type));
+    const graph=()=>{const edges=new Map([...ids].map(id=>[root(id),new Set()]));for(const l of parents){const a=root(l.parent_id),b=root(l.child_id);edges.get(a).add(b);}return edges;};
+    const acyclic=edges=>{const degrees=new Map([...edges.keys()].map(id=>[id,0]));for(const next of edges.values())for(const id of next)degrees.set(id,degrees.get(id)+1);const queue=[...degrees.keys()].filter(id=>degrees.get(id)===0);for(let i=0;i<queue.length;i++)for(const id of edges.get(queue[i])){degrees.set(id,degrees.get(id)-1);if(degrees.get(id)===0)queue.push(id);}return queue.length===degrees.size;};
+    for(const l of links.filter(l=>l.relationship_type==='spouse')){const a=root(l.parent_id),b=root(l.child_id);if(a===b)continue;groups.set(b,a);if(!acyclic(graph()))groups.set(b,b);}
+    const edges=graph(),degrees=new Map([...edges.keys()].map(id=>[id,0])),levels=new Map([...edges.keys()].map(id=>[id,0]));for(const next of edges.values())for(const id of next)degrees.set(id,degrees.get(id)+1);const queue=[...degrees.keys()].filter(id=>degrees.get(id)===0);for(let i=0;i<queue.length;i++){const a=queue[i];for(const b of edges.get(a)){levels.set(b,Math.max(levels.get(b),levels.get(a)+1));degrees.set(b,degrees.get(b)-1);if(degrees.get(b)===0)queue.push(b);}}
+    return Object.fromEntries([...ids].map(id=>[id,levels.get(root(id))||0]));
   }
   function orderFamilyRows(rows, levels) {
     const partners = new Map(), parents = new Map();
@@ -553,14 +548,14 @@
     const people = activePeople(); people.forEach(person => { delete person._x; delete person._y; }); if (!state.tree) { const empty = Object.assign(document.createElement('div'), { className: 'empty', textContent: 'Create or join a family archive to begin.' }); if (state.user) empty.append(document.createElement('br'), makeButton('Create or join family tree', renderArchives)); tree.append(empty); return; }
     if (!people.length) { tree.style.width='100%'; tree.style.height='580px'; const empty=Object.assign(document.createElement('div'),{className:'empty'}); empty.append(document.createTextNode(editable()?'Start with yourself, then add your relatives directly on the tree.':'No family members have been added yet.')); if(editable()) empty.append(document.createElement('br'),makeButton('+ Add yourself',()=>openPerson())); tree.append(empty); return; }
     if (!people.some(p=>p.id===state.selected)) state.selected=people[0].id;
-    const ids = visibleIds(); const levels = getLevels(ids); const rows = {}; const positions = {};
+    const ids = visibleIds(); const previewLinks=validatedPreviewLinks(ids); const levels = getLevels(ids,previewLinks); const rows = {}; const positions = {};
     people.filter(person => ids.has(person.id)).forEach(person => { const level = levels[person.id] || 0; (rows[level] ||= []).push(person); });
     orderFamilyRows(rows, levels);
     const width = Math.max(700, ...Object.values(rows).map(row => row.length * 165 + 60)); const height = Math.max(580, (Math.max(0, ...Object.keys(rows).map(Number)) + 1) * 180 + 60); tree.style.width = `${width}px`; tree.style.height = `${height}px`;
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('width', width); svg.setAttribute('height', height); svg.style.position = 'absolute'; tree.append(svg);
     Object.entries(rows).forEach(([level, row]) => row.forEach((person, index) => { const x = (width - row.length * 165) / 2 + index * 165 + 15; const y = 35 + Number(level) * 180; person._x = x; person._y = y; positions[person.id] = [x, y]; const card = document.createElement('div'); card.className = `person${state.selected === person.id ? ' active' : ''}${state.highlightIds.has(person.id) ? ' path-highlight' : ''}`; card.style.contentVisibility = 'auto'; card.style.containIntrinsicSize = '145px 124px'; card.style.left = `${x}px`; card.style.top = `${y}px`; card.title = person.dhivehi_name || person.name; card.setAttribute('role', 'button'); card.tabIndex = 0; card.setAttribute('aria-label', `Open profile for ${person.name}`); const image = person.photo_url ? Object.assign(document.createElement('img'), { src: person.photo_url, alt: person.name }) : Object.assign(document.createElement('div'), { textContent: safe(person.name).slice(0, 1).toUpperCase() }); image.className = 'avatar'; if (image.tagName === 'IMG') { image.loading = 'lazy'; image.decoding = 'async'; } image.setAttribute('aria-hidden', 'true'); card.append(image, Object.assign(document.createElement('b'), { textContent: person.name }), Object.assign(document.createElement('small'), { textContent: (person.id===state.selected?'Selected profile':relationDescription(state.selected,person.id,null)) })); const select = () => { state.selected = person.id; render(); }; card.onclick = select; card.onkeydown = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(); } }; tree.append(card); }));
     const ns = 'http://www.w3.org/2000/svg';
-    const links = state.links.filter(link => !link.deleted_at && positions[link.parent_id] && positions[link.child_id]);
+    const links = previewLinks.filter(link => positions[link.parent_id] && positions[link.child_id]);
     const marriages = new Map();
     const pairKey = (a,b) => [a,b].sort().join(':');
     const draw = (d, color, dashed, label, highlighted) => {
