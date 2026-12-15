@@ -419,7 +419,7 @@
     }
     state.schemaReady = true;
     if (!state.trees.length) { state.tree = null; state.role = null; $('account').textContent = `Signed in · ${state.user.email || 'Account'}`; notify('Signed in. Create your first family tree to begin.', 'success'); render(); renderArchives(); return; }
-    await loadTree(openId || state.tree?.id || state.trees[0].id);
+    try { await loadTree(openId || state.tree?.id || state.trees[0].id); } catch(error) { requireSchema(error); const message=document.createElement('div'); message.className='empty'; message.textContent='Unable to load archive: '+(error.message||String(error)); message.append(makeButton('Retry',()=>loadTrees())); $('tree').replaceChildren(message); }
   }
 
   async function loadTree(treeId) {
@@ -427,21 +427,21 @@
     state.role = null; state.people = []; state.links = []; if (state.tree?.id !== treeId) state.selected = null; $('addPerson').disabled = true;
     state.tree = state.trees.find(tree => tree.id === treeId) || state.trees[0];
     if (!state.tree) { renderArchives(); return; }
-    const membership = await db.from('tree_members').select('role').eq('tree_id', state.tree.id).eq('user_id', state.user.id).single(); if (generation !== treeGeneration || state.user?.id !== userId) return; if (membership.error) { requireSchema(membership.error); return; } state.role = membership.data.role; render(); $('addPerson').disabled = !editable(); $('account').textContent = `Signed in · ${state.user.email || 'Account'}`;
+    const membership = await db.from('tree_members').select('role').eq('tree_id', state.tree.id).eq('user_id', state.user.id).single(); if (generation !== treeGeneration || state.user?.id !== userId) return; if (membership.error) { requireSchema(membership.error); return; } state.role = membership.data.role; $('addPerson').disabled = !editable(); $('account').textContent = `Signed in · ${state.user.email || 'Account'}`;
     const queries = await Promise.all([
       Promise.resolve(membership),
       fetchPaged(() => db.from('people').select('*').eq('tree_id', state.tree.id).is('deleted_at', null).order('created_at').order('id')),
       fetchPaged(() => db.from('relationships').select('*').eq('tree_id', state.tree.id).is('deleted_at', null).order('created_at').order('id')),
-      fetchPaged(() => db.from('tree_members').select('user_id,role,joined_at').eq('tree_id', state.tree.id).order('joined_at').order('user_id')),
-      fetchPaged(() => db.from('family_events').select('*').eq('tree_id', state.tree.id).is('deleted_at', null).order('event_date').order('id')),
-      fetchPaged(() => db.from('media_assets').select('*').eq('tree_id', state.tree.id).is('deleted_at', null).order('created_at', { ascending: false }).order('id')),
+      fetchPaged(() => db.from('tree_members').select('user_id,role,joined_at').eq('tree_id', state.tree.id).order('joined_at').order('user_id')).catch(error=>{console.warn(error);return [];}),
+      fetchPaged(() => db.from('family_events').select('*').eq('tree_id', state.tree.id).is('deleted_at', null).order('event_date').order('id')).catch(error=>{console.warn(error);return [];}),
+      fetchPaged(() => db.from('media_assets').select('*').eq('tree_id', state.tree.id).is('deleted_at', null).order('created_at', { ascending: false }).order('id')).catch(error=>{console.warn(error);return [];}),
       fetchPaged(() => db.from('media_tags').select('media_id,person_id,created_by').order('media_id').order('person_id')).catch(error => { console.warn(error); return []; })
     ]);
     if (generation !== treeGeneration || state.user?.id !== userId) return;
     const failure = queries.find(result => result?.error);
     if (failure) { requireSchema(failure.error); return; }
     state.role = queries[0].data.role; state.people = queries[1] || []; state.links = queries[2] || []; state.members = queries[3] || []; state.events = queries[4] || []; state.media = queries[5] || []; const mediaIds = new Set(state.media.map(item => item.id)); state.tags = (queries[6] || []).filter(tag => mediaIds.has(tag.media_id));
-    state.graph = relationEngine?.buildGraph(state.people, state.links);
+    state.graph = relationEngine?.buildGraph(state.people, state.links); render();
     if (state.members.length) { const profiles = await db.from('profiles').select('id,display_name').in('id', state.members.map(member => member.user_id)); if (!profiles.error) { const names = new Map(profiles.data.map(profile => [profile.id, profile])); state.members.forEach(member => { member.profiles = names.get(member.user_id); }); } }
     await hydrateMediaUrls();
     if (generation !== treeGeneration || state.user?.id !== userId) return;
@@ -608,7 +608,7 @@
       const focus=people.find(p=>p.id===state.selected);
       const parentsOf=id=>state.links.filter(l=>!l.deleted_at&&l.relationship_type==='parent'&&l.child_id===id).map(l=>people.find(p=>p.id===l.parent_id)).filter(Boolean);
       const parents=parentsOf(focus.id), father=parents.find(p=>p.gender==='male'), mother=parents.find(p=>p.gender==='female');
-      const panel=document.createElement('section'); panel.style.cssText=`position:absolute;left:10px;top:${height+10}px;width:${width-20}px;padding:16px;box-sizing:border-box;border:1px solid #36565d;border-radius:12px;`;
+      const panel=document.createElement('section'); panel.style.cssText=`position:absolute;left:10px;top:10px;width:${width-20}px;padding:16px;box-sizing:border-box;border:1px solid #36565d;border-radius:12px;`;
       panel.append(Object.assign(document.createElement('h3'),{textContent:'Build your family tree'}));
       const diagram=document.createElement('div'); diagram.style.cssText='display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:stretch;text-align:center;';
       const slot=(label,person,target,kind,span=1)=>{const cell=document.createElement('div');cell.style.cssText=`grid-column:span ${span};display:flex;flex-direction:column;align-items:stretch;gap:5px;`;const button=makeButton(person?person.name:'+ '+label,()=>{if(person){state.selected=person.id;render();return;}if(!target){notify('Add the parent first.','error');return;}state.selected=target.id;openPerson(null,kind);});button.style.cssText='min-height:66px;white-space:normal;border:1px '+(person?'solid':'dashed')+' #59958f;border-radius:9px;background:#17313b;color:#e3eeee;padding:8px;';button.disabled=!person&&!target;cell.append(button,Object.assign(document.createElement('small'),{textContent:person?label:!target?'Add parent first':''}));diagram.append(cell);};
@@ -620,7 +620,7 @@
       const siblings=people.filter(p=>p.id!==focus.id&&parentsOf(p.id).some(parent=>parents.some(q=>q.id===parent.id)));
       const siblingsRow=document.createElement('div');siblingsRow.style.cssText='grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:center;gap:8px;';siblings.forEach(p=>siblingsRow.append(makeButton(p.name,()=>{state.selected=p.id;render();})));
       siblingsRow.append(makeButton('+ Add Brother',()=>openPerson(null,'brother')),makeButton('+ Add Sister',()=>openPerson(null,'sister')),makeButton('+ Add more siblings',()=>{const choice=document.createElement('div');choice.style.cssText='display:flex;gap:8px;justify-content:center;flex-wrap:wrap;';choice.append(makeButton('Brother',()=>openPerson(null,'brother')),makeButton('Sister',()=>openPerson(null,'sister')));siblingsRow.append(choice);}));
-      diagram.append(siblingsRow);slot('Spouse',null,focus,'spouse',2);slot('Son',null,focus,'son');slot('Daughter',null,focus,'daughter');panel.append(diagram);tree.append(panel);tree.style.height=`${height+panel.offsetHeight+40}px`;
+      diagram.append(siblingsRow);slot('Spouse',null,focus,'spouse',2);slot('Son',null,focus,'son');slot('Daughter',null,focus,'daughter');panel.append(diagram);tree.append(panel); const shift=panel.offsetHeight+30; svg.style.top=`${shift}px`; tree.querySelectorAll('.person').forEach(card=>{card.style.top=`${parseFloat(card.style.top)+shift}px`;}); tree.style.height=`${height+shift+20}px`;
     }
     detail(); applyZoom(); renderMiniMap();
   }
