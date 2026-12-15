@@ -17,6 +17,18 @@
     dialog{max-height:calc(100vh - 32px);overflow:auto}
     @media(max-width:950px){.mobile-menu-button{display:inline-flex}.mobile-menu-button+input{margin-left:auto}main>aside:first-child.mobile-open{display:flex;box-shadow:8px 0 24px #0008}}
     @media(max-width:650px){header{height:auto;min-height:76px;flex-wrap:wrap;padding:10px 12px}header input{order:3;width:100%;margin:0}.network-status{margin-left:auto}.tools{bottom:max(24px,env(safe-area-inset-bottom))}#detail{margin:0;right:8px;bottom:max(8px,env(safe-area-inset-bottom));max-width:calc(100vw - 16px);width:min(340px,calc(100vw - 16px));max-height:48vh}}
+    /* Scrollable page and independently navigable tree. */
+    main#appShell{height:auto;min-height:calc(100vh - 76px);grid-template-rows:minmax(0,auto);align-items:start}
+    main>aside:first-child{overflow-y:auto;overscroll-behavior-y:contain}
+    #canvas{min-width:0;min-height:360px;height:calc(100vh - 76px);height:calc(100dvh - 76px);touch-action:pan-x pan-y;overscroll-behavior:auto}
+    #detail{min-width:0;max-height:none;overflow:visible}
+    @media(max-width:650px){
+      main#appShell{min-height:0;grid-template-rows:auto auto}
+      #canvas{height:65vh;height:65dvh;min-height:280px}
+      #detail{position:static;grid-column:1;width:auto;max-width:none;max-height:none;margin:8px;overflow:visible}
+      .tools{position:sticky;bottom:8px;left:auto;justify-self:start;margin:8px}
+      .toolbar{flex-wrap:wrap}
+    }
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
   </style>
 </head>
