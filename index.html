@@ -31,7 +31,20 @@
     }
     @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
   </style>
-</head>
+<style>
+html[lang="dv"] body{font-family:"Noto Sans Thaana","MV Boli","Faruma",system-ui,sans-serif}
+html[dir="rtl"] header{margin-left:0;margin-right:220px}
+html[dir="rtl"] main>aside:first-child{left:auto;right:0;border-radius:16px 0 0 16px}
+html[dir="rtl"] main>aside:first-child button{text-align:right}
+html[dir="rtl"] #canvas{direction:ltr}
+html[dir="rtl"] #detail{margin:5px 0 18px 12px;text-align:right}
+html[dir="rtl"] .detailrow span{text-align:left}
+html[dir="rtl"] .tools{left:auto;right:235px;direction:ltr}
+html[dir="rtl"] input[type=email],html[dir="rtl"] input[type=password]{direction:ltr}
+.person b{unicode-bidi:plaintext}
+@media(max-width:950px){html[dir="rtl"] header{margin-right:0}html[dir="rtl"] .tools{right:12px}}
+@media(max-width:650px){html[dir="rtl"] #detail{margin:8px}html[dir="rtl"] .tools{right:auto}}
+</style></head>
 <body>
   <header>
     <button id="mobileMenu" class="mobile-menu-button" type="button" aria-controls="appShell" aria-expanded="false">Menu</button>
@@ -39,6 +52,7 @@
     <small>Family archive</small>
     <input id="search" placeholder="Search family…" aria-label="Search family" disabled>
     <span id="networkStatus" class="network-status" role="status" aria-live="polite">Online</span>
+    <button id="languageSwitch" type="button" aria-label="Switch language">ދިވެހި</button>
     <button id="account">Sign in</button>
     <button class="primary" id="addPerson" disabled>+ Add person</button>
   </header>
@@ -337,5 +351,24 @@
   <script src="backup-tools.js"></script>
   <script src="advanced-app.js"></script>
   <script src="ui-enhancements.js"></script>
+<script>
+(()=> {
+const dictionary={"Menu":"މެނޫ","Our Family Tree":"އަހަރެމެންގެ އާއިލާ","Family Heritage Archive":"އާއިލާގެ ތާރީޚު","♧　Family Tree":"♧ އާއިލާގެ ރުއް","♙　People":"♙ މީހުން","▧　Gallery":"▧ ފޮޓޯތައް","Dashboard":"ޑޭޝްބޯޑު","Notifications":"އިއުލާނުތައް","Family archives":"އާއިލާގެ ރެކޯޑުތައް","Sign in":"ލޮގިން","Sign out":"ލޮގްއައުޓް","Create account":"އެކައުންޓެއް ހަދާ","Email":"އީމެއިލް","Password":"ޕާސްވޯޑު","Search family…":"އާއިލާއިން ހޯދާ…","Search family":"އާއިލާއިން ހޯދާ","+ Add person":"+ މީހަކު އިތުރުކުރޭ","Add family member":"އާއިލާގެ މީހަކު އިތުރުކުރޭ","Full name":"ފުރިހަމަ ނަން","Dhivehi name":"ދިވެހި ނަން","Birth":"އުފަން","Death":"ނިޔާވި","Birth year or date":"އުފަން ތާރީޚު ނުވަތަ އަހަރު","House name":"ގޭގެ ނަން","Photograph":"ފޮޓޯ","Relationship":"ގުޅުން","Cancel":"ކެންސަލް","Save profile":"ޕްރޮފައިލް ސޭވްކުރޭ","Family profile":"އާއިލާގެ ޕްރޮފައިލް","Overview":"ޚުލާސާ","Family":"އާއިލާ","Media":"މީޑިއާ","Timeline":"ތާރީޚު","Father":"ބައްޕަ","Mother":"މަންމަ","father":"ބައްޕަ","mother":"މަންމަ","brother":"ބޭބެ / ކޮއްކޮ","sister":"ދައްތަ / ކޮއްކޮ","son":"ދަރިފުޅު (ފިރިހެން)","daughter":"ދަރިފުޅު (އަންހެން)","Refresh":"ރިފްރެޝް","Your dashboard":"ތިބާގެ ޑޭޝްބޯޑު","People":"މީހުން","Events":"ހާދިސާތައް","Online":"އޮންލައިން","Offline":"އޮފްލައިން","↑ Ancestors":"↑ މާމަކާފައިން","↓ Descendants":"↓ ދަރިންގެ ދަރިން","♧ Both":"♧ ދެބައި","↗ Full Tree":"↗ މުޅި އާއިލާ","Fit tree":"މުޅި ރުއް ދައްކާ","Find selected":"ހޮވާފައިވާ މީހާ ހޯދާ","Family statistics":"އާއިލާގެ އަދަދުތައް","Manage members":"މެމްބަރުން މެނޭޖްކުރޭ","Export backup":"ބެކަޕް ނަގާ","Import backup":"ބެކަޕް އިތުރުކުރޭ","Edit profile":"ޕްރޮފައިލް ބަދަލުކުރޭ","Close":"ބަންދުކުރޭ"};
+const reverse=Object.fromEntries(Object.entries(dictionary).map(([a,b])=>[b,a]));
+let lang='en';try{lang=localStorage.getItem('family-language')==='dv'?'dv':'en'}catch{}
+const translate=(value)=>lang==='dv'?(dictionary[value]||value):(reverse[value]||value);
+const excluded='script,style,textarea,input,[contenteditable],#tree .person,#detail .profilehead,#treeList,.copy-token';
+function apply(root){
+ if(root.nodeType===3){if(!root.parentElement||root.parentElement.closest(excluded))return;const original=root.nodeValue.trim();const next=translate(original);if(next!==original)root.nodeValue=root.nodeValue.replace(original,next);return;}
+ if(root.nodeType!==1||root.closest(excluded))return;
+ for(const attr of ['placeholder','aria-label']){const value=root.getAttribute(attr);if(value){const next=translate(value);if(next!==value)root.setAttribute(attr,next);}}
+ for(const child of root.childNodes)apply(child);
+}
+function setLanguage(next){lang=next;document.documentElement.lang=lang;document.documentElement.dir=lang==='dv'?'rtl':'ltr';try{localStorage.setItem('family-language',lang)}catch{};document.getElementById('languageSwitch').textContent=lang==='dv'?'English':'ދިވެހި';apply(document.body);for(const input of document.querySelectorAll('input[placeholder]')){input.placeholder=translate(input.placeholder);}}
+document.getElementById('languageSwitch').addEventListener('click',()=>setLanguage(lang==='dv'?'en':'dv'));
+setLanguage(lang);
+new MutationObserver(records=>{for(const record of records){if(record.type==='characterData')apply(record.target);else for(const node of record.addedNodes)apply(node);}}).observe(document.body,{subtree:true,childList:true,characterData:true});
+})();
+</script>
 </body>
 </html>
