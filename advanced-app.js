@@ -396,10 +396,13 @@
     else result = await db.auth.signInWithPassword({ email, password });
     if (result.error) { $('authError').textContent = result.error.message; return; }
     $('authDialog').close();
+    if (result.data.session) { state.session = result.data.session; state.user = result.data.session.user; $('account').textContent = state.user.email || 'Account'; notify('Signed in. Loading your family archives…', 'success'); await loadTrees(); }
     if (state.authMode === 'signup' && !result.data.session) notify('Account created. Check your email to verify it before signing in.', 'success');
   }
 
   async function loadTrees(openId = null) {
+    if (!state.user) return;
+    $('account').textContent = state.user.email || 'Account';
     try {
       state.trees = await fetchPaged(() => db.from('family_trees').select('id,name,owner_id,created_at,deleted_at').is('deleted_at', null).order('created_at').order('id'));
     } catch (error) {
@@ -533,7 +536,7 @@
   }
   function render() {
     const tree = $('tree'); if (!tree) return; tree.replaceChildren();
-    const people = activePeople(); people.forEach(person => { delete person._x; delete person._y; }); if (!state.tree) { tree.append(Object.assign(document.createElement('div'), { className: 'empty', textContent: 'Create or join a family archive to begin.' })); return; }
+    const people = activePeople(); people.forEach(person => { delete person._x; delete person._y; }); if (!state.tree) { const empty = Object.assign(document.createElement('div'), { className: 'empty', textContent: 'Create or join a family archive to begin.' }); if (state.user) empty.append(document.createElement('br'), makeButton('Create or join family tree', renderArchives)); tree.append(empty); return; }
     if (!people.length) { tree.append(Object.assign(document.createElement('div'), { className: 'empty', textContent: editable() ? 'Add your first family member.' : 'No family members have been added yet.' })); return; }
     const ids = visibleIds(); const levels = getLevels(ids); const rows = {}; const positions = {};
     people.filter(person => ids.has(person.id)).forEach(person => { const level = levels[person.id] || 0; (rows[level] ||= []).push(person); });
