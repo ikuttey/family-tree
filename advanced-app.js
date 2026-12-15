@@ -402,6 +402,7 @@
 
   async function loadTrees(openId = null) {
     if (!state.user) return;
+    $('tree').replaceChildren(Object.assign(document.createElement('div'), {className:'empty',textContent:'Signed in. Loading your family archive…'}));
     $('account').textContent = `Signed in · ${state.user.email || 'Account'}`;
     try {
       state.trees = await fetchPaged(() => db.from('family_trees').select('id,name,owner_id,created_at,deleted_at').is('deleted_at', null).order('created_at').order('id'));
@@ -418,7 +419,7 @@
     if (state.channel) await db.removeChannel(state.channel);
     state.tree = state.trees.find(tree => tree.id === treeId) || state.trees[0];
     if (!state.tree) { renderArchives(); return; }
-    const membership = await db.from('tree_members').select('role').eq('tree_id', state.tree.id).eq('user_id', state.user.id).single(); if (membership.error) { requireSchema(membership.error); return; } state.role = membership.data.role; $('addPerson').disabled = !editable(); $('account').textContent = `Signed in · ${state.user.email || 'Account'}`;
+    const membership = await db.from('tree_members').select('role').eq('tree_id', state.tree.id).eq('user_id', state.user.id).single(); if (membership.error) { requireSchema(membership.error); return; } state.role = membership.data.role; render(); $('addPerson').disabled = !editable(); $('account').textContent = `Signed in · ${state.user.email || 'Account'}`;
     const queries = await Promise.all([
       Promise.resolve(membership),
       fetchPaged(() => db.from('people').select('*').eq('tree_id', state.tree.id).is('deleted_at', null).order('created_at').order('id')),
@@ -435,7 +436,7 @@
     if (state.members.length) { const profiles = await db.from('profiles').select('id,display_name').in('id', state.members.map(member => member.user_id)); if (!profiles.error) { const names = new Map(profiles.data.map(profile => [profile.id, profile])); state.members.forEach(member => { member.profiles = names.get(member.user_id); }); } }
     await hydrateMediaUrls();
     $('search').disabled = false; $('addPerson').disabled = !editable(); $('membersNav').classList.toggle('hidden', !admin()); $('connectionsNav')?.classList.toggle('hidden', !admin()); $('account').textContent = `Signed in · ${state.user.email || 'Account'}`;
-    notify(`${state.tree.name} · ${state.role}`, 'success'); subscribe(); render();
+    notify(`${state.tree.name} · ${state.role}`, 'success'); render(); try { subscribe(); } catch (error) { console.warn(error); }
   }
 
   async function hydrateMediaUrls() {
