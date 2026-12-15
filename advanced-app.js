@@ -637,17 +637,22 @@
     return Object.fromEntries(Object.entries(fields).map(([key, id]) => [key, $(id)?.value.trim?.() || $(id)?.value || '']));
   }
   function duplicateCandidates(values, ignoreId = null) { const normalized = values.name.toLocaleLowerCase().replace(/\s+/g, ' ').trim(); return activePeople().filter(person => person.id !== ignoreId && person.name.toLocaleLowerCase().replace(/\s+/g, ' ').trim() === normalized && (!values.birth || !person.birth || values.birth === person.birth)); }
+  let personSaving = false;
   async function savePerson(event) {
+    event.preventDefault(); if (personSaving) return; personSaving = true; const submit = $('personForm').querySelector('button.primary'); if (submit) submit.disabled = true; try { await savePersonInternal(event); } finally { personSaving = false; if (submit) submit.disabled = false; }
+  }
+  async function savePersonInternal(event) {
     event.preventDefault(); if (!state.tree || !editable()) return; const values = personValues(); if (!values.name) { text('personError', 'Full name is required.'); return; }
     const existing = duplicateCandidates(values, state.editing); if (existing.length && !confirm(`Possible duplicate: ${existing.map(person => person.name).join(', ')}. Create/update anyway?`)) return;
-    let result; const current = state.people.find(person => person.id === state.editing);
+    const chosenFile = $('photo').files[0]; if (chosenFile && (chosenFile.size > 3000000 || !['image/jpeg','image/png','image/webp'].includes(chosenFile.type))) { text('personError','Use a JPG, PNG, or WebP image smaller than 3 MB.'); return; }
+    let result; const current = state.people.find(person => person.id === state.editing); if (state.editing && !current) { text('personError','Reload this profile before retrying.'); return; }
     if (current) {
       result = await db.from('people').update(values).eq('id', current.id).eq('tree_id', state.tree.id).eq('updated_at', current.updated_at).select().maybeSingle();
       if (!result.error && !result.data) { text('personError', 'This profile changed in another browser. Reload it before saving your edits.'); return; }
     }
     else result = await db.from('people').insert({ ...values, tree_id: state.tree.id, created_by: state.user.id }).select().single();
     if (result.error) { text('personError', result.error.message); return; }
-    const person = result.data; state.editing = person.id; const file = $('photo').files[0];
+    const person = result.data; state.editing = person.id; state.people = [...state.people.filter(item => item.id !== person.id), person]; const file = $('photo').files[0];
     if (file) { if (file.size > 3_000_000 || !['image/jpeg','image/png','image/webp'].includes(file.type)) { text('personError', 'Use a JPG, PNG, or WebP image smaller than 3 MB.'); return; } const path = `${state.tree.id}/${person.id}/profile/primary-${crypto.randomUUID()}.${file.type.split('/')[1]}`; const upload = await db.storage.from('family-photos').upload(path, file, { upsert: false, contentType: file.type }); if (upload.error) { text('personError', 'Profile saved, but photograph upload failed: ' + upload.error.message); await loadTree(state.tree.id); return; } const photo = await db.from('people').update({ photo_path: path }).eq('id', person.id).select().single(); if (photo.error) { text('personError', photo.error.message); return; } }
     if (!current && state.selected && $('relation').value) await createRelationshipForNewPerson(person.id, $('relation').value, state.selected);
     $('personDialog').close(); state.selected = person.id; await loadTree(state.tree.id);
