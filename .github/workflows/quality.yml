@@ -18,3 +18,6 @@ jobs:
       - name: Check inline scripts
         run: |
           node --input-type=module -e 'import fs from "node:fs"; import vm from "node:vm"; const html=fs.readFileSync("index.html","utf8"); for(const m of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){if(!/\bsrc\s*=|type\s*=/.test(m[1]))new vm.Script(m[2]);}'
+
+      - name: Relationship regression tests
+        run: node --test tests/*.test.cjs
