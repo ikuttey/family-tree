@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="description" content="A private, collaborative family heritage archive.">
+  <title>Our Family Tree</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#06171d;color:#e7edf1;font:15px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button,input,select,textarea{font:inherit;color:inherit;background:#10262e;border:1px solid #30434b;border-radius:9px;padding:10px}button{cursor:pointer}button:hover{border-color:#39cbb0}button.primary{background:#21bfae;color:#041e21;border:0;font-weight:650;border-radius:25px}button.danger{border-color:#8c4b55;color:#ffb7bd;background:#321c24}button:disabled{opacity:.55;cursor:not-allowed}header{margin-left:220px;height:76px;display:flex;align-items:center;gap:12px;padding:12px 24px;border:0;justify-content:flex-end}header h1,header small{display:none}header input{margin:auto;width:min(48vw,540px);border-radius:30px;background:#10262e;padding:13px 22px}main{display:grid;grid-template-columns:220px minmax(0,1fr) 340px;height:calc(100vh - 76px)}main>aside:first-child{position:fixed;left:0;top:0;bottom:0;width:220px;background:linear-gradient(150deg,#0b242a,#0b1b23);border:1px solid #29434a;border-radius:0 16px 16px 0;display:flex;flex-direction:column;padding:18px 14px;z-index:5}main>aside:first-child button{border:0;background:transparent;margin:2px 0;padding:13px 15px;text-align:left}main>aside:first-child button:hover,main>aside:first-child button.active{background:#104044;color:#7ff7e6}#brand{text-align:center;margin:4px 0 28px}#brand strong{display:block;font-size:20px}#brand span{display:block;font-size:42px;color:#a4c76c}#canvas{grid-column:2;overflow:auto;position:relative;background:radial-gradient(ellipse at 10% 0%,#24452a55,transparent 35%),radial-gradient(ellipse at 95% 100%,#254b2955,transparent 30%);border-radius:16px;cursor:grab}#canvas:active{cursor:grabbing}#tree{position:relative;transform-origin:top left;min-width:0;min-height:0}.person{position:absolute;width:145px;height:124px;padding:8px;background:linear-gradient(145deg,#25383b,#10242d);border:1px solid #52666a;border-radius:16px;box-shadow:0 6px 16px #0003;text-align:center;cursor:pointer;overflow:hidden}.person.active{border:2px solid #4bffe5;box-shadow:0 0 20px #16e7c8aa,inset 0 0 18px #16e7c844}.avatar{width:64px;height:64px;border-radius:50%;object-fit:cover;background:#29464d;display:grid;place-items:center;margin:0 auto 6px;font-size:24px}.person b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.person small{font-size:12px}#detail{margin:5px 12px 18px 0;border:1px solid #345158;border-radius:18px;background:linear-gradient(145deg,#153036,#0e202a);overflow:auto;padding:20px}#detail .avatar{margin:0;width:88px;height:88px;border:2px solid #57c9b8}#detail button{background:#16343b;border-color:#2b5158;font-size:13px;margin:4px 3px 0 0}#detail h2{font-size:23px;margin:8px 0}#detail h3{font-size:15px}#detail p{color:#b4c7cd}.profilehead{display:flex;align-items:center;gap:16px;margin-bottom:20px}.detailrow{padding:15px 0;border-bottom:1px solid #294149;display:flex;gap:12px;justify-content:space-between}.detailrow span{color:#b8cbd0;text-align:right;overflow-wrap:anywhere}.tabs{display:flex;gap:8px;border-bottom:1px solid #355058;margin-bottom:8px}.tabs button{flex:1}.tools{position:fixed;left:235px;bottom:24px;background:#10262e;border:1px solid #345158;border-radius:14px;padding:5px;display:flex;gap:6px;z-index:4}.toolbar{position:sticky;top:0;z-index:3;display:flex;justify-content:center;gap:5px;padding:9px;background:#081b22cc}.toolbar button{border-radius:24px;padding:8px 13px;font-size:13px}.toolbar button.on{background:#11615d;color:#a5fff1}.leaf{color:#83aa66}.notice{margin-top:auto;padding:10px;color:#9db4bd;font-size:12px}.muted{color:#9db4bd;font-size:13px}.hidden{display:none!important}.empty{padding:50px 24px;color:#a9bdc2}.error{color:#ff9d9d;padding:8px 0;min-height:20px}.success{color:#81efcf}.modal-form{display:grid;gap:10px}.modal-form label{display:grid;gap:5px}.modal-form input,.modal-form select,.modal-form textarea{width:100%}dialog{background:#14242e;color:#fff;border:1px solid #39545d;border-radius:16px;width:min(440px,95vw);padding:20px}dialog::backdrop{background:#0009}dialog h2{margin-top:0}.dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}.member-row{border-top:1px solid #294149;padding:10px 0;display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center}.member-row select{padding:7px}.account-info{padding:12px 0;color:#b9cbd0}.gallery-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.gallery-grid button{display:grid;gap:4px;justify-items:center}.gallery-grid .avatar{width:70px;height:70px}@media(max-width:950px){header{margin-left:0}main{grid-template-columns:1fr 260px}main>aside:first-child{display:none}#canvas{grid-column:1}.tools{left:12px}}@media(max-width:650px){main{grid-template-columns:1fr}#detail{width:240px;max-height:40vh;position:fixed;right:0;bottom:0;z-index:4}header input{width:40vw}.toolbar button{padding:6px;font-size:11px}}
+  </style>
+  <style>
+    .mobile-menu-button{display:none}
+    .network-status{font-size:12px;color:#83efd9;white-space:nowrap}
+    .network-status.offline{color:#ffd08a}
+    #canvas{overscroll-behavior:contain;touch-action:none}
+    .person:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,dialog:focus-visible{outline:3px solid #ffd27e;outline-offset:2px}
+    dialog{max-height:calc(100vh - 32px);overflow:auto}
+    @media(max-width:950px){.mobile-menu-button{display:inline-flex}.mobile-menu-button+input{margin-left:auto}main>aside:first-child.mobile-open{display:flex;box-shadow:8px 0 24px #0008}}
+    @media(max-width:650px){header{height:auto;min-height:76px;flex-wrap:wrap;padding:10px 12px}header input{order:3;width:100%;margin:0}.network-status{margin-left:auto}.tools{bottom:max(24px,env(safe-area-inset-bottom))}#detail{margin:0;right:8px;bottom:max(8px,env(safe-area-inset-bottom));max-width:calc(100vw - 16px);width:min(340px,calc(100vw - 16px));max-height:48vh}}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+  </style>
+</head>
+<body>
+  <header>
+    <button id="mobileMenu" class="mobile-menu-button" type="button" aria-controls="appShell" aria-expanded="false">Menu</button>
+    <h1>♧ Our Family Tree</h1>
+    <small>Family archive</small>
+    <input id="search" placeholder="Search family…" aria-label="Search family" disabled>
+    <span id="networkStatus" class="network-status" role="status" aria-live="polite">Online</span>
+    <button id="account">Sign in</button>
+    <button class="primary" id="addPerson" disabled>+ Add person</button>
+  </header>
+  <main id="appShell">
+    <aside>
+      <div id="brand"><span>♧</span><strong>Our Family Tree</strong><small>Family Heritage Archive</small></div>
+      <button id="treeNav" class="active">♧　Family Tree</button>
+      <button id="peopleNav">♙　People</button>
+      <button id="galleryNav">▧　Gallery</button>
+      <button id="sampleNav">◇　Load sample family</button>
+      <button id="exportNav">Export backup</button>
+      <button id="importNav">Import backup</button>
+      <input id="import" type="file" accept="application/json,.json,.zip,.ged,.gedcom,text/plain" hidden>
+      <button id="membersNav" class="hidden">Manage members</button>
+      <button id="archivesNav">Family archives</button>
+      <p id="notice" class="notice">Configure Supabase to connect your family archive.</p>
+    </aside>
+    <section id="canvas">
+      <div class="toolbar">
+        <button data-mode="ancestors">↑ Ancestors</button>
+        <button data-mode="descendants">↓ Descendants</button>
+        <button data-mode="both">♧ Both</button>
+        <button data-mode="all" class="on">↗ Full Tree</button>
+      </div>
+      <div id="tree"><div class="empty">Sign in to open your family archive.</div></div>
+    </section>
+    <aside id="detail"><h2>Family profile</h2><p>Select a person to explore their relationships.</p></aside>
+  </main>
+  <div class="tools"><button id="zoomOut">−</button><button id="scale">100%</button><button id="zoomIn">+</button></div>
+
+  <dialog id="authDialog">
+    <form id="authForm" class="modal-form">
+      <h2 id="authTitle">Sign in</h2>
+      <p id="authDescription" class="muted">Use your Supabase account to access family trees shared with you.</p>
+      <label id="displayNameLabel" class="hidden">Display name<input id="displayName" autocomplete="name"></label>
+      <label>Email<input id="email" type="email" autocomplete="email" required></label>
+      <label>Password<input id="password" type="password" autocomplete="current-password" minlength="8" required></label>
+      <div id="authError" class="error"></div>
+      <div class="dialog-actions"><button type="button" id="signOut" class="danger hidden">Sign out</button><button type="button" id="authSwitch">Create account</button><button class="primary" id="authSubmit">Sign in</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="personDialog">
+    <form id="personForm" class="modal-form">
+      <h2 id="personTitle">Add family member</h2>
+      <label>Full name<input id="fullName" required maxlength="160"></label>
+      <label>Birth year or date<input id="birth" maxlength="40"></label>
+      <label>Death year or date<input id="death" maxlength="40"></label>
+      <label>House name<input id="house" maxlength="120"></label>
+      <label>Biography<textarea id="bio" rows="3" maxlength="2000"></textarea></label>
+      <label>Island of origin<input id="island" maxlength="120"></label>
+      <label>Photograph<input id="photo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+      <label id="relationLabel">Relationship<select id="relation"><option value="">None / independent</option><option value="parent">Parent of selected person</option><option value="child">Child of selected person</option><option value="spouse">Spouse of selected person</option></select></label>
+      <div id="personError" class="error"></div>
+      <div class="dialog-actions"><button type="button" id="personCancel">Cancel</button><button class="primary">Save profile</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="linkDialog">
+    <form id="linkForm" class="modal-form">
+      <h2>Link existing person</h2>
+      <label>Person<select id="linkPerson"></select></label>
+      <label>Relationship<select id="linkType"><option value="parent">Selected person is parent of</option><option value="child">Selected person is child of</option><option value="spouse">Spouse of selected person</option></select></label>
+      <div id="linkError" class="error"></div>
+      <div class="dialog-actions"><button type="button" id="linkCancel">Cancel</button><button class="primary">Link people</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="treeDialog">
+    <form id="treeForm" class="modal-form">
+      <h2>Family archives</h2>
+      <p class="muted">Create another tree or join one with a private invitation code.</p>
+      <label>New tree name<input id="newTreeName" maxlength="120" placeholder="The Ahmed family"></label>
+      <button class="primary" value="create">Create family tree</button>
+      <label>Invitation code<input id="inviteCode" maxlength="40" placeholder="AB12CD34EF"></label>
+      <button value="join">Join family tree</button>
+      <div id="treeError" class="error"></div>
+      <div id="treeList"></div>
+      <div class="dialog-actions"><button type="button" id="treeClose">Close</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="membersDialog">
+    <form id="membersForm" class="modal-form">
+      <h2>Manage members</h2>
+      <p class="muted">Viewers can explore. Editors can add and update people. Only the owner can manage roles.</p>
+      <div id="membersList"></div>
+      <div id="membersError" class="error"></div>
+      <div class="dialog-actions"><button type="button" id="membersClose">Close</button></div>
+    </form>
+  </dialog>
+
+  <script src="supabase-config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/dist/umd/supabase.min.js"></script>
+  <script>window.FAMILY_TREE_ADVANCED = true;</script>
+  <script>
+    if (!window.FAMILY_TREE_ADVANCED) (() => {
+      'use strict';
+      const $ = id => document.getElementById(id);
+      const config = window.FAMILY_TREE_CONFIG || {};
+      const configured = config.url && !config.url.includes('YOUR_PROJECT_REF') && config.publishableKey && !config.publishableKey.includes('YOUR_KEY');
+      const client = configured ? window.supabase.createClient(config.url, config.publishableKey, { auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true } }) : null;
+      const state = { session: null, user: null, tree: null, role: null, people: [], links: [], members: [], selected: null, editing: null, mode: 'all', zoom: 1, channel: null, authMode: 'signin' };
+      const demoPeople = [
+        ['Hassan Didi','1902','1978'],['Amina Bevi','1907','1985'],['Ibrahim Hassan','1930',''],['Fathimath Ali','1938','2012'],['Mohamed Hassan','1940','2015'],['Hassan Ali','1960',''],['Aishath Ali','1962',''],['Ahmed Ali','1965',''],['Safa Ali','1968',''],['Rashid Ali','1970',''],['Ibrahim Ahmed','1990',''],['Mariyam Ahmed','1993',''],['Ayaan Ahmed','1998','']
+      ];
+      const setText = (id, text) => { $(id).textContent = text || ''; };
+      const notify = (message, kind = '') => { $('notice').className = `notice ${kind}`; $('notice').textContent = message; };
+      const isEditor = () => ['owner','editor'].includes(state.role);
+      const isOwner = () => state.role === 'owner';
+      const escapeText = value => value == null ? '' : String(value);
+
+      function avatar(person, large = false) {
+        const node = document.createElement(person.photo_url ? 'img' : 'div');
+        node.className = `avatar${large ? ' large' : ''}`;
+        if (person.photo_url) { node.src = person.photo_url; node.alt = person.name; }
+        else node.textContent = escapeText(person.name).slice(0, 1).toUpperCase();
+        return node;
+      }
+
+      function showAuth(mode = 'signin') {
+        state.authMode = mode;
+        $('authTitle').textContent = mode === 'signup' ? 'Create account' : 'Sign in';
+        $('authSubmit').textContent = mode === 'signup' ? 'Create account' : 'Sign in';
+        $('authSwitch').textContent = mode === 'signup' ? 'I already have an account' : 'Create account';
+        $('displayNameLabel').classList.toggle('hidden', mode !== 'signup');
+        $('email').disabled = false; $('password').disabled = false; $('authSubmit').classList.remove('hidden'); $('authSwitch').classList.remove('hidden'); $('signOut').classList.add('hidden'); $('authForm').reset();
+        $('authError').textContent = '';
+        $('authDialog').showModal();
+      }
+
+      function showAccount() {
+        $('authTitle').textContent = 'Your account'; $('authDescription').textContent = state.user.email || 'Signed-in Supabase account'; $('displayNameLabel').classList.add('hidden'); $('email').disabled = true; $('password').disabled = true; $('authSubmit').classList.add('hidden'); $('authSwitch').classList.add('hidden'); $('signOut').classList.remove('hidden'); $('authError').textContent = ''; $('authDialog').showModal();
+      }
+
+      function setSignedOut() {
+        state.session = state.user = state.tree = state.role = null;
+        state.people = state.links = state.members = [];
+        $('search').disabled = true; $('addPerson').disabled = true; $('account').textContent = 'Sign in';
+        $('membersNav').classList.add('hidden');
+        $('tree').replaceChildren(Object.assign(document.createElement('div'), { className: 'empty', textContent: configured ? 'Sign in to open your family archive.' : 'Add your Supabase settings to connect this archive.' }));
+        $('detail').innerHTML = '<h2>Family profile</h2><p>Select a person to explore their relationships.</p>';
+        notify(configured ? 'Sign in to connect your family archive.' : 'Set the URL and publishable key in supabase-config.js.', configured ? '' : 'error');
+      }
+
+      async function handleAuth() {
+        if (!client) { $('authError').textContent = 'Supabase is not configured yet. Update supabase-config.js first.'; return; }
+        const email = $('email').value.trim(); const password = $('password').value; const displayName = $('displayName').value.trim();
+        $('authError').textContent = 'Working…';
+        const result = state.authMode === 'signup'
+          ? await client.auth.signUp({ email, password, options: { data: { display_name: displayName || email.split('@')[0] } } })
+          : await client.auth.signInWithPassword({ email, password });
+        if (result.error) { $('authError').textContent = result.error.message; return; }
+        $('authDialog').close();
+        if (state.authMode === 'signup' && !result.data.session) notify('Account created. Check your email to confirm it, then sign in.', 'success');
+      }
+
+      async function loadTrees(openId = null) {
+        const { data, error } = await client.from('family_trees').select('id,name,owner_id,invite_code,created_at').order('created_at');
+        if (error) throw error;
+        if (!data.length) { state.tree = null; showArchives(); return; }
+        const target = openId || state.tree?.id || data[0].id;
+        await loadTree(target, data);
+      }
+
+      async function loadTree(treeId, trees = null) {
+        if (state.channel) await client.removeChannel(state.channel);
+        const treeRows = trees || (await client.from('family_trees').select('id,name,owner_id,invite_code,created_at').order('created_at')).data || [];
+        state.tree = treeRows.find(t => t.id === treeId) || treeRows[0];
+        if (!state.tree) { showArchives(); return; }
+        const [membership, peopleResult, linksResult, membersResult] = await Promise.all([
+          client.from('tree_members').select('role').eq('tree_id', state.tree.id).eq('user_id', state.user.id).single(),
+          client.from('people').select('*').eq('tree_id', state.tree.id).order('created_at'),
+          client.from('relationships').select('*').eq('tree_id', state.tree.id),
+          client.from('tree_members').select('user_id,role,joined_at,profiles(display_name)').eq('tree_id', state.tree.id).order('joined_at')
+        ]);
+        if (membership.error) throw membership.error;
+        if (peopleResult.error) throw peopleResult.error;
+        if (linksResult.error) throw linksResult.error;
+        if (membersResult.error) throw membersResult.error;
+        state.role = membership.data.role;
+        state.people = peopleResult.data || [];
+        state.links = linksResult.data || [];
+        state.members = membersResult.data || [];
+        await hydratePhotoUrls();
+        $('search').disabled = false; $('addPerson').disabled = !isEditor(); $('membersNav').classList.toggle('hidden', !isOwner());
+        $('account').textContent = state.user.email || 'Account';
+        notify(`${state.tree.name} · ${state.role}`, 'success');
+        subscribeToTree(); render();
+      }
+
+      async function hydratePhotoUrls() {
+        await Promise.all(state.people.map(async person => {
+          person.photo_url = null;
+          if (!person.photo_path) return;
+          const result = await client.storage.from('family-photos').createSignedUrl(person.photo_path, 3600);
+          if (!result.error) person.photo_url = result.data.signedUrl;
+        }));
+      }
+
+      function subscribeToTree() {
+        state.channel = client.channel(`family-tree-${state.tree.id}`)
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'people', filter: `tree_id=eq.${state.tree.id}` }, () => loadTree(state.tree.id).catch(showError))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'relationships', filter: `tree_id=eq.${state.tree.id}` }, () => loadTree(state.tree.id).catch(showError))
+          .subscribe();
+      }
+
+      function showError(error) { console.error(error); notify(error?.message || 'Something went wrong. Check your Supabase setup.', 'error'); }
+
+      function visiblePeople() {
+        if (state.mode === 'all' || !state.selected) return new Set(state.people.map(p => p.id));
+        const result = new Set([state.selected]);
+        const directions = state.mode === 'both' ? ['ancestors','descendants'] : [state.mode];
+        directions.forEach(direction => {
+          const seen = new Set(); const stack = [state.selected];
+          while (stack.length) {
+            const id = stack.pop(); if (seen.has(id)) continue; seen.add(id); result.add(id);
+            state.links.forEach(link => {
+              if (link.relationship_type === 'parent' && direction === 'ancestors' && link.child_id === id) stack.push(link.parent_id);
+              if (link.relationship_type === 'parent' && direction === 'descendants' && link.parent_id === id) stack.push(link.child_id);
+              if (link.relationship_type === 'spouse' && (link.parent_id === id || link.child_id === id)) result.add(link.parent_id === id ? link.child_id : link.parent_id);
+            });
+          }
+        });
+        return result;
+      }
+
+      function render() {
+        const tree = $('tree'); tree.replaceChildren();
+        if (!state.tree) { tree.append(Object.assign(document.createElement('div'), { className: 'empty', textContent: 'Create or join a family archive to begin.' })); return; }
+        if (!state.people.length) { tree.append(Object.assign(document.createElement('div'), { className: 'empty', textContent: isEditor() ? 'Add your first family member.' : 'No family members have been added yet.' })); return; }
+        const visible = visiblePeople(); const levels = Object.fromEntries(state.people.map(p => [p.id, 0]));
+        for (let i = 0; i < state.people.length; i++) { let changed = false; state.links.filter(l => l.relationship_type === 'parent').forEach(l => { if (levels[l.child_id] <= levels[l.parent_id]) { levels[l.child_id] = levels[l.parent_id] + 1; changed = true; } }); if (!changed) break; }
+        const rows = {}, positions = {};
+        state.links.filter(l => l.relationship_type === 'spouse').forEach(l => { const level = Math.max(levels[l.parent_id], levels[l.child_id]); levels[l.parent_id] = levels[l.child_id] = level; });
+        state.people.filter(p => visible.has(p.id)).forEach(person => { const level = levels[person.id] || 0; (rows[level] ||= []).push(person); });
+        const width = Math.max(650, ...Object.values(rows).map(row => row.length * 165 + 60)); const height = Math.max(550, (Math.max(0, ...Object.keys(rows).map(Number)) + 1) * 180 + 60);
+        tree.style.width = `${width}px`; tree.style.height = `${height}px`;
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('width', width); svg.setAttribute('height', height); svg.style.position = 'absolute'; tree.append(svg);
+        Object.entries(rows).forEach(([level, row]) => row.forEach((person, index) => { const x = (width - row.length * 165) / 2 + index * 165 + 15; const y = 35 + Number(level) * 180; positions[person.id] = [x, y]; const card = document.createElement('div'); card.className = `person${state.selected === person.id ? ' active' : ''}`; card.style.left = `${x}px`; card.style.top = `${y}px`; card.append(avatar(person), Object.assign(document.createElement('b'), { textContent: person.name }), Object.assign(document.createElement('small'), { textContent: person.birth ? `${person.birth} – ${person.death || ''}` : 'Birth year unknown' })); card.onclick = () => { state.selected = person.id; render(); }; tree.append(card); }));
+        state.links.forEach(link => { const a = positions[link.parent_id], b = positions[link.child_id]; if (!a || !b) return; const path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', link.relationship_type === 'spouse' ? `M${a[0]+72} ${a[1]+62} L${b[0]+72} ${b[1]+62}` : `M${a[0]+72} ${a[1]+124} V${(a[1]+124+b[1])/2} H${b[0]+72} V${b[1]}`); path.setAttribute('stroke', link.relationship_type === 'spouse' ? '#c49d72' : '#4b9c91'); path.setAttribute('fill', 'none'); path.setAttribute('stroke-width', '2'); svg.append(path); });
+        detail(); applyZoom();
+      }
+
+      function detail() {
+        const panel = $('detail'); panel.replaceChildren(); const person = state.people.find(p => p.id === state.selected);
+        if (!person) { panel.append(Object.assign(document.createElement('h2'), { textContent: 'Family profile' }), Object.assign(document.createElement('p'), { textContent: 'Select a person to explore their family.' })); return; }
+        const head = document.createElement('div'); head.className = 'profilehead'; const info = document.createElement('div'); info.append(Object.assign(document.createElement('h2'), { textContent: person.name }), Object.assign(document.createElement('small'), { textContent: `${person.birth || ''}${person.death ? ` – ${person.death}` : ''}` })); head.append(avatar(person, true), info); panel.append(head);
+        const tabs = document.createElement('div'); tabs.className = 'tabs'; ['Overview','Family','Media'].forEach(label => { const button = Object.assign(document.createElement('button'), { textContent: label }); button.onclick = () => label === 'Overview' ? detail() : label === 'Family' ? showPeople() : showMedia(person); tabs.append(button); }); panel.append(tabs);
+        [['Birth',person.birth],['Death',person.death],['House name',person.house],['Island of origin',person.island],['Biography',person.bio]].forEach(([key, value]) => { const row = document.createElement('div'); row.className = 'detailrow'; row.append(Object.assign(document.createElement('b'), { textContent: key }), Object.assign(document.createElement('span'), { textContent: value || 'Not recorded' })); panel.append(row); });
+        panel.append(Object.assign(document.createElement('h3'), { textContent: 'Family connections' }));
+        state.links.filter(l => l.parent_id === person.id || l.child_id === person.id).forEach(link => { const otherId = link.parent_id === person.id ? link.child_id : link.parent_id; const other = state.people.find(p => p.id === otherId); if (!other) return; const button = Object.assign(document.createElement('button'), { textContent: `${link.relationship_type === 'spouse' ? 'Spouse' : link.parent_id === person.id ? 'Child' : 'Parent'}: ${other.name}` }); button.onclick = () => { state.selected = other.id; render(); }; panel.append(button); });
+        if (isEditor()) [['Edit profile', () => openPerson(person)],['+ Add relative', () => openPerson()],['Link existing person', openLinkDialog],['Delete person', () => deletePerson(person)]].forEach(([label, fn]) => { const button = Object.assign(document.createElement('button'), { textContent: label }); if (label === 'Delete person') button.className = 'danger'; button.onclick = fn; panel.append(button); });
+      }
+
+      function showPeople() { $('treeNav').classList.remove('active'); const panel = $('detail'); panel.replaceChildren(Object.assign(document.createElement('h2'), { textContent: 'People directory' })); state.people.forEach(person => { const button = Object.assign(document.createElement('button'), { textContent: person.name }); button.onclick = () => { state.selected = person.id; render(); }; panel.append(button); }); }
+      function showMedia(person) { const panel = $('detail'); const head = panel.querySelector('.profilehead'); panel.replaceChildren(head || Object.assign(document.createElement('h2'), { textContent: person.name }), Object.assign(document.createElement('p'), { textContent: person.photo_url ? 'Photo stored securely in Supabase Storage.' : 'No photograph uploaded.' })); if (person.photo_url) panel.append(avatar(person, true)); }
+      function showGallery() { const panel = $('detail'); panel.replaceChildren(Object.assign(document.createElement('h2'), { textContent: 'Family gallery' })); const grid = document.createElement('div'); grid.className = 'gallery-grid'; state.people.filter(p => p.photo_url).forEach(person => { const button = document.createElement('button'); button.append(avatar(person), Object.assign(document.createElement('span'), { textContent: person.name })); button.onclick = () => { state.selected = person.id; render(); }; grid.append(button); }); panel.append(grid); if (!grid.children.length) panel.append(Object.assign(document.createElement('p'), { textContent: 'No photographs uploaded yet.' })); }
+
+      function applyZoom() { $('tree').style.zoom = state.zoom; $('scale').textContent = `${Math.round(state.zoom * 100)}%`; }
+      function openPerson(person = null) { if (!isEditor()) return notify('Only owners and editors can change this family tree.', 'error'); state.editing = person?.id || null; $('personTitle').textContent = person ? 'Edit profile' : 'Add family member'; ['fullName','birth','death','house','bio','island'].forEach(id => $(id).value = person?.[id] || ''); $('photo').value = ''; $('relation').value = ''; $('relation').disabled = !!person || !state.selected; $('relationLabel').classList.toggle('hidden', !!person); $('personError').textContent = ''; $('personDialog').showModal(); }
+      function hasCycle(parentId, childId) { const seen = new Set(); const stack = [parentId]; while (stack.length) { const id = stack.pop(); if (id === childId) return true; if (seen.has(id)) continue; seen.add(id); state.links.filter(l => l.relationship_type === 'parent' && l.parent_id === id).forEach(l => stack.push(l.child_id)); } return false; }
+      async function savePerson(event) { event.preventDefault(); if (!state.tree || !isEditor()) return; $('personError').textContent = 'Saving…'; const values = { name: $('fullName').value.trim(), birth: $('birth').value.trim(), death: $('death').value.trim(), house: $('house').value.trim(), bio: $('bio').value.trim(), island: $('island').value.trim() }; if (!values.name) return; let person = state.people.find(p => p.id === state.editing); let result;
+        if (person) result = await client.from('people').update(values).eq('id', person.id).eq('tree_id', state.tree.id).select().single();
+        else result = await client.from('people').insert({ ...values, tree_id: state.tree.id, created_by: state.user.id }).select().single();
+        if (result.error) { $('personError').textContent = result.error.message; return; } person = result.data;
+        const file = $('photo').files[0]; if (file) { if (file.size > 3_000_000) { $('personError').textContent = 'Please choose a photograph smaller than 3 MB.'; return; } const ext = file.type.split('/')[1] || 'jpg'; const path = `${state.tree.id}/${person.id}.${ext}`; const upload = await client.storage.from('family-photos').upload(path, file, { upsert: true, contentType: file.type }); if (upload.error) { $('personError').textContent = upload.error.message; return; } const photoUpdate = await client.from('people').update({ photo_path: path }).eq('id', person.id); if (photoUpdate.error) { $('personError').textContent = photoUpdate.error.message; return; } }
+        if (!state.editing && state.selected) { const type = $('relation').value; if (type) { const relation = type === 'parent' ? { parent_id: person.id, child_id: state.selected } : type === 'child' ? { parent_id: state.selected, child_id: person.id } : { parent_id: [state.selected, person.id].sort()[0], child_id: [state.selected, person.id].sort()[1] }; if (type !== 'spouse' && hasCycle(relation.parent_id, relation.child_id)) { $('personError').textContent = 'That relationship would create an ancestor cycle.'; return; } const link = await client.from('relationships').insert({ ...relation, tree_id: state.tree.id, relationship_type: type === 'spouse' ? 'spouse' : 'parent', created_by: state.user.id }); if (link.error) { $('personError').textContent = link.error.message; return; } } }
+        $('personDialog').close(); await loadTree(state.tree.id);
+      }
+      async function deletePerson(person) { if (!confirm(`Delete ${person.name} and their relationships?`)) return; const result = await client.from('people').delete().eq('id', person.id).eq('tree_id', state.tree.id); if (result.error) return showError(result.error); state.selected = null; await loadTree(state.tree.id); }
+      function openLinkDialog() { if (!state.selected) return; const select = $('linkPerson'); select.replaceChildren(); state.people.filter(p => p.id !== state.selected).forEach(p => select.append(Object.assign(document.createElement('option'), { value: p.id, textContent: p.name }))); $('linkError').textContent = ''; $('linkDialog').showModal(); }
+      async function linkExisting(event) { event.preventDefault(); const other = $('linkPerson').value; const kind = $('linkType').value; const relation = kind === 'parent' ? { parent_id: state.selected, child_id: other } : kind === 'child' ? { parent_id: other, child_id: state.selected } : { parent_id: [state.selected, other].sort()[0], child_id: [state.selected, other].sort()[1] }; if (kind !== 'spouse' && hasCycle(relation.parent_id, relation.child_id)) { $('linkError').textContent = 'That relationship would create an ancestor cycle.'; return; } const result = await client.from('relationships').insert({ ...relation, tree_id: state.tree.id, relationship_type: kind === 'spouse' ? 'spouse' : 'parent', created_by: state.user.id }); if (result.error) { $('linkError').textContent = result.error.message; return; } $('linkDialog').close(); await loadTree(state.tree.id); }
+
+      function showArchives() { $('treeDialog').showModal(); renderTreeList(); }
+      async function renderTreeList() { const result = await client.from('family_trees').select('id,name,owner_id,invite_code,created_at').order('created_at'); if (result.error) return showError(result.error); const list = $('treeList'); list.replaceChildren(Object.assign(document.createElement('h3'), { textContent: 'Your archives' })); result.data.forEach(tree => { const button = Object.assign(document.createElement('button'), { textContent: `${tree.name}${tree.id === state.tree?.id ? ' · open' : ''}` }); button.style.display = 'block'; button.style.width = '100%'; button.onclick = async () => { $('treeDialog').close(); await loadTree(tree.id, result.data); }; list.append(button); }); }
+      async function manageTree(event) { event.preventDefault(); const action = event.submitter?.value; $('treeError').textContent = ''; if (action === 'create') { const name = $('newTreeName').value.trim(); if (!name) return; const result = await client.from('family_trees').insert({ name, owner_id: state.user.id }).select().single(); if (result.error) { $('treeError').textContent = result.error.message; return; } $('newTreeName').value = ''; $('treeDialog').close(); await loadTrees(result.data.id); } else if (action === 'join') { const code = $('inviteCode').value.trim(); const result = await client.rpc('join_family_tree', { p_invite_code: code }); if (result.error) { $('treeError').textContent = result.error.message; return; } $('inviteCode').value = ''; $('treeDialog').close(); await loadTrees(result.data); } }
+      async function showMembers() { if (!isOwner()) return; const list = $('membersList'); list.replaceChildren(); state.members.filter(member => member.role !== 'owner').forEach(member => { const row = document.createElement('div'); row.className = 'member-row'; const name = member.profiles?.display_name || member.user_id.slice(0, 8); row.append(Object.assign(document.createElement('span'), { textContent: name }), Object.assign(document.createElement('select'), { innerHTML: '<option value="viewer">Viewer</option><option value="editor">Editor</option>' })); const select = row.querySelector('select'); select.value = member.role === 'editor' ? 'editor' : 'viewer'; const save = Object.assign(document.createElement('button'), { textContent: 'Save' }); save.onclick = async () => { const result = await client.from('tree_members').update({ role: select.value }).eq('tree_id', state.tree.id).eq('user_id', member.user_id); if (result.error) setText('membersError', result.error.message); else notify('Member role updated.', 'success'); }; row.append(save); list.append(row); }); $('membersError').textContent = ''; $('membersDialog').showModal(); }
+      async function loadSample() { if (!isEditor()) return notify('Only owners and editors can add sample people.', 'error'); if (state.people.length && !confirm('Add the fictional sample family to this tree?')) return; const rows = demoPeople.map(([name,birth,death]) => ({ tree_id: state.tree.id, name, birth, death, island: 'Thoddoo', house: '', bio: 'Illustrative family profile from the design reference.', created_by: state.user.id })); const result = await client.from('people').insert(rows).select(); if (result.error) return showError(result.error); const ids = result.data.sort((a,b) => Number(a.birth || 0) - Number(b.birth || 0)); const links = []; for (let i = 2; i < Math.min(ids.length, 5); i++) links.push({ tree_id: state.tree.id, parent_id: ids[0].id, child_id: ids[i].id, relationship_type: 'parent', created_by: state.user.id }); for (let i = 5; i < ids.length; i++) links.push({ tree_id: state.tree.id, parent_id: ids[3].id, child_id: ids[i].id, relationship_type: 'parent', created_by: state.user.id }); const linkResult = links.length ? await client.from('relationships').insert(links) : { error: null }; if (linkResult.error) return showError(linkResult.error); await loadTree(state.tree.id); }
+      function exportData() { if (!state.tree) return; const payload = { version: 1, tree: { name: state.tree.name }, people: state.people.map(({ photo_url, ...person }) => person), relationships: state.links }; const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })); link.download = `${state.tree.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-backup.json`; link.click(); URL.revokeObjectURL(link.href); }
+      async function importData(event) { const file = event.target.files[0]; event.target.value = ''; if (!file || !isEditor()) return; try { const payload = JSON.parse(await file.text()); if (!Array.isArray(payload.people) || !Array.isArray(payload.relationships)) throw Error('Invalid backup'); if (!confirm('Import these people into the current tree?')) return; const idMap = new Map(); const rows = payload.people.map(p => { const id = crypto.randomUUID(); idMap.set(p.id, id); return { id, tree_id: state.tree.id, name: p.name, birth: p.birth || '', death: p.death || '', island: p.island || '', house: p.house || '', bio: p.bio || '', created_by: state.user.id }; }); const inserted = await client.from('people').insert(rows); if (inserted.error) throw inserted.error; const links = payload.relationships.map(l => ({ tree_id: state.tree.id, parent_id: idMap.get(l.parent_id || l.a), child_id: idMap.get(l.child_id || l.b), relationship_type: l.relationship_type || (l.type === 'spouse' ? 'spouse' : 'parent'), created_by: state.user.id })).filter(l => l.parent_id && l.child_id && l.parent_id !== l.child_id); const linked = links.length ? await client.from('relationships').insert(links) : { error: null }; if (linked.error) throw linked.error; await loadTree(state.tree.id); } catch (error) { notify(error.message || 'Invalid backup file.', 'error'); } }
+
+      $('account').onclick = () => state.user ? showAccount() : showAuth(); $('signOut').onclick = async () => { const result = await client.auth.signOut(); if (result.error) setText('authError', result.error.message); else $('authDialog').close(); };
+      $('authSwitch').onclick = () => showAuth(state.authMode === 'signup' ? 'signin' : 'signup'); $('authForm').onsubmit = event => { event.preventDefault(); handleAuth().catch(showError); };
+      $('addPerson').onclick = () => openPerson(); $('personCancel').onclick = () => $('personDialog').close(); $('personForm').onsubmit = event => savePerson(event).catch(showError);
+      $('linkCancel').onclick = () => $('linkDialog').close(); $('linkForm').onsubmit = event => linkExisting(event).catch(showError); $('treeClose').onclick = () => $('treeDialog').close(); $('treeForm').onsubmit = event => manageTree(event).catch(showError); $('membersClose').onclick = () => $('membersDialog').close();
+      $('treeNav').onclick = () => { render(); }; $('peopleNav').onclick = showPeople; $('galleryNav').onclick = showGallery; $('sampleNav').onclick = () => loadSample().catch(showError); $('exportNav').onclick = exportData; $('importNav').onclick = () => $('import').click(); $('import').onchange = event => importData(event); $('archivesNav').onclick = showArchives; $('membersNav').onclick = () => showMembers().catch(showError);
+      document.querySelectorAll('[data-mode]').forEach(button => button.onclick = () => { state.mode = button.dataset.mode; document.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b === button)); render(); }); $('zoomOut').onclick = () => { state.zoom = Math.max(.2, state.zoom - .1); applyZoom(); }; $('zoomIn').onclick = () => { state.zoom = Math.min(2, state.zoom + .1); applyZoom(); }; $('scale').onclick = () => { state.zoom = 1; applyZoom(); };
+      $('search').oninput = event => { const query = event.target.value.trim().toLowerCase(); const match = state.people.find(p => p.name.toLowerCase().includes(query)); if (query && match) { state.selected = match.id; render(); document.querySelector('.person.active')?.scrollIntoView({ block: 'center', inline: 'center' }); } };
+      const canvas = $('canvas'); let drag = null; canvas.addEventListener('pointerdown', event => { if (event.target.closest('button,.person')) return; drag = [event.clientX, event.clientY, canvas.scrollLeft, canvas.scrollTop]; canvas.setPointerCapture(event.pointerId); }); canvas.addEventListener('pointermove', event => { if (drag) { canvas.scrollLeft = drag[2] + drag[0] - event.clientX; canvas.scrollTop = drag[3] + drag[1] - event.clientY; } }); canvas.addEventListener('pointerup', () => drag = null);
+      async function init() { setSignedOut(); if (!client) return; const { data } = await client.auth.getSession(); state.session = data.session; state.user = data.session?.user || null; if (!state.user) return; await loadTrees(); client.auth.onAuthStateChange(async (_event, session) => { state.session = session; state.user = session?.user || null; if (state.user) await loadTrees(); else setSignedOut(); }); }
+      init().catch(showError);
+    })();
+  </script>
+  <script src="relationship-engine.js"></script>
+  <script src="backup-tools.js"></script>
+  <script src="advanced-app.js"></script>
+  <script src="ui-enhancements.js"></script>
+</body>
+</html>

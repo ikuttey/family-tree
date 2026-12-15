@@ -1,0 +1,15 @@
+# Local and sensitive files that must never be published.
+.env
+.env.*
+!.env.example
+backups/
+supabase/
+node_modules/
+test-results/
+*.sql
+*.dump
+*.backup
+*.zip
+*.log
+*.pem
+*.key
