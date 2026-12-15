@@ -135,6 +135,80 @@
     return button;
   }
 
+  function dashboardHeading(panel, title, description) {
+    panel.replaceChildren(Object.assign(document.createElement('h2'),{textContent:title}), Object.assign(document.createElement('p'),{className:'muted',textContent:description}));
+  }
+  function dashboardSection(panel,title) {
+    const section=document.createElement('section'); section.className='relationship-card';
+    section.append(Object.assign(document.createElement('h3'),{textContent:title})); panel.append(section); return section;
+  }
+  function upcomingBirthdays() {
+    const now=new Date(), today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+    return activePeople().filter(p=>!p.death && p.living_status!=='deceased').flatMap(p=>{
+      const match=safe(p.birth).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if(!match) return [];
+      const month=Number(match[2])-1, day=Number(match[3]);
+      const original=new Date(Number(match[1]),month,day);
+      if(original.getMonth()!==month || original.getDate()!==day) return [];
+      let next=new Date(today.getFullYear(),month,day);
+      if(next<today) next=new Date(today.getFullYear()+1,month,day);
+      const days=Math.round((next-today)/86400000);
+      return days<=30?[{person:p,days,next}]:[];
+    }).sort((a,b)=>a.days-b.days);
+  }
+  function openDashboardPerson(person) {
+    state.selected=person.id; state.mode='all';
+    document.querySelectorAll('[data-mode]').forEach(button=>button.classList.toggle('on',button.dataset.mode==='all'));
+    render(); document.querySelector('#tree .person.active')?.scrollIntoView({block:'center',inline:'center'});
+  }
+  function showDashboard() {
+    if(!state.user) return showAuth();
+    const panel=$('detail'); dashboardHeading(panel,'Your dashboard','Your private family archives and recent activity.');
+    const archives=dashboardSection(panel,'Family archives');
+    for(const tree of state.trees) archives.append(makeButton(tree.name+(tree.id===state.tree?.id?' · current':''),async()=>{try{await loadTree(tree.id);showDashboard();}catch(error){showError(error);}}));
+    archives.append(makeButton('Manage archives',renderArchives));
+    if(!state.tree) return;
+    const stats=dashboardSection(panel,'Current archive');
+    const grid=document.createElement('div');grid.className='stat-grid';
+    for(const [label,value] of [['People',activePeople().length],['Relationships',state.links.filter(l=>!l.deleted_at).length],['Memories',state.media.filter(m=>!m.deleted_at).length],['Events',state.events.filter(e=>!e.deleted_at).length]]) {
+      const card=document.createElement('div');card.className='stat-card';card.append(Object.assign(document.createElement('strong'),{textContent:value}),Object.assign(document.createElement('span'),{textContent:label}));grid.append(card);
+    }
+    stats.append(grid,makeButton('More statistics',showStatistics));
+    const recent=dashboardSection(panel,'Recently added relatives');
+    const people=activePeople().slice().sort((a,b)=>safe(b.created_at).localeCompare(safe(a.created_at))).slice(0,8);
+    for(const person of people) recent.append(makeButton(person.name,()=>openDashboardPerson(person)));
+    if(!people.length) recent.append('No relatives recorded yet.');
+    const birthdays=dashboardSection(panel,'Birthdays in the next 30 days');
+    const upcoming=upcomingBirthdays();
+    for(const item of upcoming) birthdays.append(makeButton(item.person.name+' · '+(item.days===0?'Today':item.next.toLocaleDateString(undefined,{month:'short',day:'numeric'})),()=>openDashboardPerson(item.person)));
+    if(!upcoming.length) birthdays.append('No upcoming birthdays with complete recorded dates.');
+    panel.append(makeButton('Open notifications',()=>showNotifications().catch(showError)));
+  }
+  async function showNotifications() {
+    if(!state.user) return showAuth();
+    const panel=$('detail');dashboardHeading(panel,'Notifications','Current archive reminders and pending requests.');
+    panel.append(makeButton('Refresh',()=>showNotifications().catch(showError)),makeButton('Dashboard',showDashboard));
+    if(!state.tree) return;
+    const treeId=state.tree.id,userId=state.user.id;
+    const birthdays=dashboardSection(panel,'Birthday reminders');
+    const upcoming=upcomingBirthdays();
+    for(const item of upcoming) birthdays.append(makeButton(item.person.name+' · '+(item.days===0?'Today':'In '+item.days+' days'),()=>openDashboardPerson(item.person)));
+    if(!upcoming.length) birthdays.append('No upcoming birthdays.');
+    if(!admin()) return;
+    const requests=dashboardSection(panel,'Administrative requests');
+    requests.append('Checking pending requests…');
+    const [claims,connections]=await Promise.all([
+      db.from('profile_claims').select('id',{count:'exact',head:true}).eq('tree_id',treeId).eq('status','pending'),
+      db.from('tree_connections').select('id',{count:'exact',head:true}).eq('target_tree_id',treeId).eq('status','pending')
+    ]);
+    if(state.tree?.id!==treeId || state.user?.id!==userId || !requests.isConnected) return;
+    requests.replaceChildren(Object.assign(document.createElement('h3'),{textContent:'Administrative requests'}));
+    if(claims.error) requests.append('Profile claims could not be checked. ');
+    else requests.append(makeButton((claims.count||0)+' pending profile claims',()=>showClaims().catch(showError)));
+    if(connections.error) requests.append('Connection requests could not be checked.');
+    else requests.append(makeButton((connections.count||0)+' incoming connection requests',()=>openConnections()));
+  }
+
   function ensureAdvancedFields() {
     const form = $('personForm');
     if (!form || $('advancedPersonFields')) return;
@@ -174,6 +248,8 @@
     if (authActions && !$('changePassword')) { const button = makeButton('Change password', () => changePassword()); button.id = 'changePassword'; button.classList.add('hidden'); authActions.prepend(button); }
     if (authActions && !$('deleteAccount')) { const button = makeButton('Delete account', deleteAccount, 'danger'); button.id = 'deleteAccount'; button.classList.add('hidden'); authActions.prepend(button); }
 
+    addSidebarButton('dashboardNav', 'Dashboard', showDashboard);
+    addSidebarButton('notificationsNav', 'Notifications', () => showNotifications().catch(showError));
     addSidebarButton('relationshipNav', 'Relationship calculator', openCalculator);
     addSidebarButton('statisticsNav', 'Family statistics', showStatistics);
     addSidebarButton('healthNav', 'Tree health check', showHealth);
