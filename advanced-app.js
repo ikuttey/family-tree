@@ -370,13 +370,56 @@
     return result;
   }
   function getLevels(ids) {
-    const levels = Object.fromEntries([...ids].map(id => [id, 0])); const parents = endpointLinks();
-    const roots = [...ids].filter(id => !parents.some(link => link.child_id === id && ids.has(link.parent_id)));
-    const queue = roots.length ? roots : [...ids]; const seen = new Set();
-    while (queue.length) { const id = queue.shift(); if (seen.has(id)) continue; seen.add(id); parents.filter(link => link.parent_id === id && ids.has(link.child_id)).forEach(link => { levels[link.child_id] = Math.max(levels[link.child_id] || 0, (levels[id] || 0) + 1); queue.push(link.child_id); }); }
-    [...ids].forEach(id => { if (!seen.has(id)) levels[id] = 0; });
-    state.links.filter(link => !link.deleted_at && SYMMETRIC_TYPES.has(link.relationship_type)).forEach(link => { if (ids.has(link.parent_id) && ids.has(link.child_id)) { const level = Math.max(levels[link.parent_id] || 0, levels[link.child_id] || 0); levels[link.parent_id] = levels[link.child_id] = level; } });
+    const levels = Object.fromEntries([...ids].map(id => [id, 0]));
+    const children = new Map(), indegree = new Map([...ids].map(id => [id, 0]));
+    for (const link of endpointLinks()) {
+      if (!ids.has(link.parent_id) || !ids.has(link.child_id)) continue;
+      if (!children.has(link.parent_id)) children.set(link.parent_id, []);
+      children.get(link.parent_id).push(link.child_id);
+      indegree.set(link.child_id, indegree.get(link.child_id) + 1);
+    }
+    const queue = [...ids].filter(id => indegree.get(id) === 0);
+    for (let i = 0; i < queue.length; i++) {
+      const id = queue[i];
+      for (const child of children.get(id) || []) {
+        levels[child] = Math.max(levels[child], levels[id] + 1);
+        indegree.set(child, indegree.get(child) - 1);
+        if (indegree.get(child) === 0) queue.push(child);
+      }
+    }
     return levels;
+  }
+  function orderFamilyRows(rows, levels) {
+    const partners = new Map(), parents = new Map();
+    for (const link of state.links) {
+      if (link.deleted_at) continue;
+      const a = link.parent_id, b = link.child_id;
+      if (SYMMETRIC_TYPES.has(link.relationship_type) && levels[a] === levels[b]) {
+        if (!partners.has(a)) partners.set(a, []);
+        if (!partners.has(b)) partners.set(b, []);
+        partners.get(a).push(b); partners.get(b).push(a);
+      } else if (PARENT_TYPES.has(link.relationship_type)) {
+        if (!parents.has(b)) parents.set(b, []);
+        parents.get(b).push(a);
+      }
+    }
+    const ranks = new Map();
+    for (const level of Object.keys(rows).map(Number).sort((a,b) => a-b)) {
+      const row = rows[level], byId = new Map(row.map(p => [p.id,p]));
+      const score = p => { const values = (parents.get(p.id)||[]).filter(id => ranks.has(id)).map(id => ranks.get(id)); return values.length ? values.reduce((a,b)=>a+b,0)/values.length : Infinity; };
+      row.sort((a,b) => (score(a)-score(b)) || safe(a.birth).localeCompare(safe(b.birth)) || safe(a.name).localeCompare(safe(b.name)) || a.id.localeCompare(b.id));
+      const seen = new Set(), ordered = [];
+      for (const person of row) {
+        if (seen.has(person.id)) continue;
+        const queue = [person.id]; seen.add(person.id);
+        for (let i=0;i<queue.length;i++) {
+          const id = queue[i]; ordered.push(byId.get(id));
+          for (const partner of partners.get(id)||[]) if (byId.has(partner) && !seen.has(partner)) { seen.add(partner); queue.push(partner); }
+        }
+      }
+      rows[level] = ordered;
+      ordered.forEach((p,i) => ranks.set(p.id,i-(ordered.length-1)/2));
+    }
   }
   function render() {
     const tree = $('tree'); if (!tree) return; tree.replaceChildren();
@@ -384,10 +427,12 @@
     if (!people.length) { tree.append(Object.assign(document.createElement('div'), { className: 'empty', textContent: editable() ? 'Add your first family member.' : 'No family members have been added yet.' })); return; }
     const ids = visibleIds(); const levels = getLevels(ids); const rows = {}; const positions = {};
     people.filter(person => ids.has(person.id)).forEach(person => { const level = levels[person.id] || 0; (rows[level] ||= []).push(person); });
+    orderFamilyRows(rows, levels);
     const width = Math.max(700, ...Object.values(rows).map(row => row.length * 165 + 60)); const height = Math.max(580, (Math.max(0, ...Object.keys(rows).map(Number)) + 1) * 180 + 60); tree.style.width = `${width}px`; tree.style.height = `${height}px`;
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('width', width); svg.setAttribute('height', height); svg.style.position = 'absolute'; tree.append(svg);
-    Object.entries(rows).forEach(([level, row]) => row.forEach((person, index) => { const x = (width - row.length * 165) / 2 + index * 165 + 15; const y = 35 + Number(level) * 180; person._x = x; person._y = y; positions[person.id] = [x, y]; const card = document.createElement('div'); card.className = `person${state.selected === person.id ? ' active' : ''}${state.highlightIds.has(person.id) ? ' path-highlight' : ''}`; card.style.left = `${x}px`; card.style.top = `${y}px`; card.title = person.dhivehi_name || person.name; card.setAttribute('role', 'button'); card.tabIndex = 0; card.setAttribute('aria-label', `Open profile for ${person.name}`); const image = person.photo_url ? Object.assign(document.createElement('img'), { src: person.photo_url, alt: person.name }) : Object.assign(document.createElement('div'), { textContent: safe(person.name).slice(0, 1).toUpperCase() }); image.className = 'avatar'; image.setAttribute('aria-hidden', 'true'); card.append(image, Object.assign(document.createElement('b'), { textContent: person.name }), Object.assign(document.createElement('small'), { textContent: person.birth || 'Birth year unknown' })); const select = () => { state.selected = person.id; render(); }; card.onclick = select; card.onkeydown = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(); } }; tree.append(card); }));
+    Object.entries(rows).forEach(([level, row]) => row.forEach((person, index) => { const x = (width - row.length * 165) / 2 + index * 165 + 15; const y = 35 + Number(level) * 180; person._x = x; person._y = y; positions[person.id] = [x, y]; const card = document.createElement('div'); card.className = `person${state.selected === person.id ? ' active' : ''}${state.highlightIds.has(person.id) ? ' path-highlight' : ''}`; card.style.left = `${x}px`; card.style.top = `${y}px`; card.title = person.dhivehi_name || person.name; card.setAttribute('role', 'button'); card.tabIndex = 0; card.setAttribute('aria-label', `Open profile for ${person.name}`); const image = person.photo_url ? Object.assign(document.createElement('img'), { src: person.photo_url, alt: person.name }) : Object.assign(document.createElement('div'), { textContent: safe(person.name).slice(0, 1).toUpperCase() }); image.className = 'avatar'; if (image.tagName === 'IMG') { image.loading = 'lazy'; image.decoding = 'async'; } image.setAttribute('aria-hidden', 'true'); card.append(image, Object.assign(document.createElement('b'), { textContent: person.name }), Object.assign(document.createElement('small'), { textContent: person.birth || 'Birth year unknown' })); const select = () => { state.selected = person.id; render(); }; card.onclick = select; card.onkeydown = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(); } }; tree.append(card); }));
     state.links.filter(link => !link.deleted_at).forEach(link => { const a = positions[link.parent_id], b = positions[link.child_id]; if (!a || !b) return; const path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', SYMMETRIC_TYPES.has(link.relationship_type) ? `M${a[0]+72} ${a[1]+62} L${b[0]+72} ${b[1]+62}` : `M${a[0]+72} ${a[1]+124} V${(a[1]+124+b[1])/2} H${b[0]+72} V${b[1]}`); path.setAttribute('stroke', state.highlightLinks.has(link.id) ? '#ffd27e' : SYMMETRIC_TYPES.has(link.relationship_type) ? '#c49d72' : '#4b9c91'); path.setAttribute('fill', 'none'); path.setAttribute('stroke-width', state.highlightLinks.has(link.id) ? '4' : '2'); path.classList.toggle('path-highlight', state.highlightLinks.has(link.id)); svg.append(path); });
+    svg.setAttribute('aria-hidden', 'true');
     detail(); applyZoom(); renderMiniMap();
   }
   function detail() {
@@ -631,6 +676,14 @@
     $('calculatorDialog').querySelector('#calcClose').onclick = () => $('calculatorDialog').close(); $('calculatorDialog').querySelector('#calculatorForm').onsubmit = calculateRelationship; $('eventClose').onclick = () => $('eventDialog').close(); $('eventForm').onsubmit = event => saveEvent(event).catch(showError); $('mediaClose').onclick = () => $('mediaDialog').close(); $('mediaForm').onsubmit = event => saveMedia(event).catch(showError); $('toolClose').onclick = () => $('toolDialog').close(); $('exportClose').onclick = () => $('exportDialog').close(); $('exportJson').onclick = exportData; $('exportZip').onclick = () => exportZip().catch(showError); $('exportGedcom').onclick = exportGedcom; $('exportCsv').onclick = exportCsv; $('exportSvg').onclick = exportSvg; $('exportPng').onclick = () => exportPng().catch(showError); $('exportPdf').onclick = exportPdf; $('exportPrint').onclick = exportPrint;
     $('connectionsClose').onclick = () => $('connectionsDialog').close(); $('connectionsForm').onsubmit = event => requestConnection(event).catch(showError);
     $('authDialog').addEventListener('close', () => { $('email').disabled = false; $('password').disabled = false; });
+    const toolbar = document.querySelector('#canvas .toolbar');
+    if (toolbar) {
+      toolbar.append(makeButton('Fit tree', fitTree), makeButton('Find selected', () => {
+        const card = document.querySelector('#tree .person.active');
+        if (card) card.scrollIntoView({block:'center',inline:'center',behavior:'auto'});
+        else notify('Select a family member first.', 'error');
+      }));
+    }
     const canvas = $('canvas'); let drag = null; canvas.addEventListener('pointerdown', event => { if (event.pointerType !== 'mouse' || event.button !== 0 || event.target.closest('button,.person,.mini-map,input,select,textarea,a')) return; drag = [event.clientX, event.clientY, canvas.scrollLeft, canvas.scrollTop]; canvas.setPointerCapture(event.pointerId); }); canvas.addEventListener('pointermove', event => { if (drag) { canvas.scrollLeft = drag[2] + drag[0] - event.clientX; canvas.scrollTop = drag[3] + drag[1] - event.clientY; } }); const stopDrag = event => { drag = null; if (event?.pointerId != null && canvas.hasPointerCapture?.(event.pointerId)) canvas.releasePointerCapture(event.pointerId); }; canvas.addEventListener('pointerup', stopDrag); canvas.addEventListener('pointercancel', stopDrag); canvas.addEventListener('lostpointercapture', () => { drag = null; }); canvas.addEventListener('wheel', event => { if (!event.ctrlKey) return; event.preventDefault(); state.zoom = Math.max(.2, Math.min(2, state.zoom + (event.deltaY < 0 ? .1 : -.1))); applyZoom(); }, { passive:false });
   }
 
