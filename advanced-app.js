@@ -396,13 +396,13 @@
     else result = await db.auth.signInWithPassword({ email, password });
     if (result.error) { $('authError').textContent = result.error.message; return; }
     $('authDialog').close();
-    if (result.data.session) { state.session = result.data.session; state.user = result.data.session.user; $('account').textContent = state.user.email || 'Account'; notify('Signed in. Loading your family archives…', 'success'); await loadTrees(); }
+    if (result.data.session) { state.session = result.data.session; state.user = result.data.session.user; $('account').textContent = `Signed in · ${state.user.email || 'Account'}`; notify('Signed in. Loading your family archives…', 'success'); await loadTrees(); }
     if (state.authMode === 'signup' && !result.data.session) notify('Account created. Check your email to verify it before signing in.', 'success');
   }
 
   async function loadTrees(openId = null) {
     if (!state.user) return;
-    $('account').textContent = state.user.email || 'Account';
+    $('account').textContent = `Signed in · ${state.user.email || 'Account'}`;
     try {
       state.trees = await fetchPaged(() => db.from('family_trees').select('id,name,owner_id,created_at,deleted_at').is('deleted_at', null).order('created_at').order('id'));
     } catch (error) {
@@ -410,7 +410,7 @@
       return;
     }
     state.schemaReady = true;
-    if (!state.trees.length) { state.tree = null; state.role = null; $('account').textContent = state.user.email || 'Account'; notify('Signed in. Create your first family tree to begin.', 'success'); render(); renderArchives(); return; }
+    if (!state.trees.length) { state.tree = null; state.role = null; $('account').textContent = `Signed in · ${state.user.email || 'Account'}`; notify('Signed in. Create your first family tree to begin.', 'success'); render(); renderArchives(); return; }
     await loadTree(openId || state.tree?.id || state.trees[0].id);
   }
 
@@ -422,7 +422,7 @@
       db.from('tree_members').select('role').eq('tree_id', state.tree.id).eq('user_id', state.user.id).single(),
       fetchPaged(() => db.from('people').select('*').eq('tree_id', state.tree.id).is('deleted_at', null).order('created_at').order('id')),
       fetchPaged(() => db.from('relationships').select('*').eq('tree_id', state.tree.id).is('deleted_at', null).order('created_at').order('id')),
-      fetchPaged(() => db.from('tree_members').select('user_id,role,joined_at,profiles(display_name)').eq('tree_id', state.tree.id).order('joined_at').order('user_id')),
+      fetchPaged(() => db.from('tree_members').select('user_id,role,joined_at').eq('tree_id', state.tree.id).order('joined_at').order('user_id')),
       fetchPaged(() => db.from('family_events').select('*').eq('tree_id', state.tree.id).is('deleted_at', null).order('event_date').order('id')),
       fetchPaged(() => db.from('media_assets').select('*').eq('tree_id', state.tree.id).is('deleted_at', null).order('created_at', { ascending: false }).order('id')),
       fetchPaged(() => db.from('media_tags').select('media_id,person_id,created_by').order('media_id').order('person_id'))
@@ -431,8 +431,9 @@
     if (failure) { requireSchema(failure.error); return; }
     state.role = queries[0].data.role; state.people = queries[1] || []; state.links = queries[2] || []; state.members = queries[3] || []; state.events = queries[4] || []; state.media = queries[5] || []; const mediaIds = new Set(state.media.map(item => item.id)); state.tags = (queries[6] || []).filter(tag => mediaIds.has(tag.media_id));
     state.graph = relationEngine?.buildGraph(state.people, state.links);
+    if (state.members.length) { const profiles = await db.from('profiles').select('id,display_name').in('id', state.members.map(member => member.user_id)); if (!profiles.error) { const names = new Map(profiles.data.map(profile => [profile.id, profile])); state.members.forEach(member => { member.profiles = names.get(member.user_id); }); } }
     await hydrateMediaUrls();
-    $('search').disabled = false; $('addPerson').disabled = !editable(); $('membersNav').classList.toggle('hidden', !admin()); $('connectionsNav')?.classList.toggle('hidden', !admin()); $('account').textContent = state.user.email || 'Account';
+    $('search').disabled = false; $('addPerson').disabled = !editable(); $('membersNav').classList.toggle('hidden', !admin()); $('connectionsNav')?.classList.toggle('hidden', !admin()); $('account').textContent = `Signed in · ${state.user.email || 'Account'}`;
     notify(`${state.tree.name} · ${state.role}`, 'success'); subscribe(); render();
   }
 
@@ -847,7 +848,7 @@
 
   async function init() {
     setSignedOut(); if (!configured) return; wire();
-    db.auth.onAuthStateChange((event, session) => { const previousUser = state.user?.id; state.session = session; state.user = session?.user || null; if (event === 'PASSWORD_RECOVERY') { showAuth('reset'); return; } if (!session) { setSignedOut(); return; } if (event === 'INITIAL_SESSION' || (previousUser === session.user.id && state.schemaReady)) return; setTimeout(() => { if (state.user?.id === session.user.id) loadTrees().catch(requireSchema); }, 0); });
+    db.auth.onAuthStateChange((event, session) => { const previousUser = state.user?.id; state.session = session; state.user = session?.user || null; if (session) $('account').textContent = `Signed in · ${session.user.email || 'Account'}`; if (event === 'PASSWORD_RECOVERY') { showAuth('reset'); return; } if (!session) { setSignedOut(); return; } if (event === 'INITIAL_SESSION' || (previousUser === session.user.id && state.schemaReady)) return; setTimeout(() => { if (state.user?.id === session.user.id) loadTrees().catch(requireSchema); }, 0); });
     const sessionResult = await db.auth.getSession(); state.session = sessionResult.data.session; state.user = state.session?.user || null; if (state.user) await loadTrees();
   }
 
