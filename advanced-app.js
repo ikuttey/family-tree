@@ -55,8 +55,8 @@
     brother: { type: 'sibling', gender: 'male' },
     sister: { type: 'sibling', gender: 'female' },
     spouse: { type: 'spouse', direction: 'spouse' },
-    son: { type: 'parent', gender: 'male', direction: 'child' },
-    daughter: { type: 'parent', gender: 'female', direction: 'child' },
+    son: { type: 'child', gender: 'male', direction: 'child' },
+    daughter: { type: 'child', gender: 'female', direction: 'child' },
     adoptive_parent: { type: 'adoptive_parent', direction: 'parent' },
     adopted_child: { type: 'adoptive_parent', direction: 'child' },
     stepparent: { type: 'stepparent', direction: 'parent' },
@@ -424,7 +424,7 @@
 
   async function loadTree(treeId) {
     const generation = ++treeGeneration; const userId = state.user?.id; if (!userId) return; if (state.channel) { const channel = state.channel; state.channel = null; db.removeChannel(channel).catch(console.warn); }
-    state.role = null; state.people = []; state.links = []; state.selected = null; $('addPerson').disabled = true;
+    state.role = null; state.people = []; state.links = []; if (state.tree?.id !== treeId) state.selected = null; $('addPerson').disabled = true;
     state.tree = state.trees.find(tree => tree.id === treeId) || state.trees[0];
     if (!state.tree) { renderArchives(); return; }
     const membership = await db.from('tree_members').select('role').eq('tree_id', state.tree.id).eq('user_id', state.user.id).single(); if (generation !== treeGeneration || state.user?.id !== userId) return; if (membership.error) { requireSchema(membership.error); return; } state.role = membership.data.role; render(); $('addPerson').disabled = !editable(); $('account').textContent = `Signed in · ${state.user.email || 'Account'}`;
@@ -550,7 +550,8 @@
   function render() {
     const tree = $('tree'); if (!tree) return; tree.replaceChildren();
     const people = activePeople(); people.forEach(person => { delete person._x; delete person._y; }); if (!state.tree) { const empty = Object.assign(document.createElement('div'), { className: 'empty', textContent: 'Create or join a family archive to begin.' }); if (state.user) empty.append(document.createElement('br'), makeButton('Create or join family tree', renderArchives)); tree.append(empty); return; }
-    if (!people.length) { tree.append(Object.assign(document.createElement('div'), { className: 'empty', textContent: editable() ? 'Add your first family member.' : 'No family members have been added yet.' })); return; }
+    if (!people.length) { tree.style.width='100%'; tree.style.height='580px'; const empty=Object.assign(document.createElement('div'),{className:'empty'}); empty.append(document.createTextNode(editable()?'Start with yourself, then add your relatives directly on the tree.':'No family members have been added yet.')); if(editable()) empty.append(document.createElement('br'),makeButton('+ Add yourself',()=>openPerson())); tree.append(empty); return; }
+    if (!people.some(p=>p.id===state.selected)) state.selected=people[0].id;
     const ids = visibleIds(); const levels = getLevels(ids); const rows = {}; const positions = {};
     people.filter(person => ids.has(person.id)).forEach(person => { const level = levels[person.id] || 0; (rows[level] ||= []).push(person); });
     orderFamilyRows(rows, levels);
@@ -603,6 +604,11 @@
       }
     }
     svg.setAttribute('aria-hidden', 'true');
+    if (editable() && positions[state.selected]) {
+      const [x,y]=positions[state.selected]; const focus=people.find(p=>p.id===state.selected); const parents=state.links.filter(l=>!l.deleted_at && l.relationship_type==='parent' && l.child_id===focus.id).map(l=>people.find(p=>p.id===l.parent_id)).filter(Boolean);
+      const choices=[...(!parents.some(p=>p.gender==='male')?[['father','Father']]:[]),...(!parents.some(p=>p.gender==='female')?[['mother','Mother']]:[]),['brother','Brother'],['sister','Sister'],['spouse','Spouse'],['son','Son'],['daughter','Daughter']];
+      const panel=document.createElement('div'); panel.style.cssText=`position:absolute;left:20px;top:${height+10}px;width:${width-40}px;display:flex;flex-direction:column;gap:12px;padding:16px;border:1px dashed #59958f;border-radius:12px;box-sizing:border-box;`; panel.append(Object.assign(document.createElement('b'),{textContent:`Add relatives of ${focus.name}`})); const grid=document.createElement('div'); grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px'; for(const [kind,label] of choices){const button=makeButton(`+ Add ${label}`,()=>openPerson(null,kind));button.style.cssText='min-height:58px;border:1px dashed #59958f;border-radius:9px';grid.append(button);} panel.append(grid); tree.append(panel); tree.style.height=`${height+230}px`;
+    }
     detail(); applyZoom(); renderMiniMap();
   }
   function detail() {
@@ -624,11 +630,11 @@
 
   function openPerson(person = null, quickKind = '') {
     if (!editable()) return notify('Only authorized editors can change this family tree.', 'error'); state.editing = person?.id || null;
-    $('personTitle').textContent = person ? 'Edit profile' : 'Add family member';
-    ['fullName','birth','death','house','bio','island'].forEach(id => $(id).value = person?.[id] || '');
+    $('personTitle').textContent = person ? 'Edit profile' : quickKind ? `Add ${quickKind.replaceAll('_',' ')}` : 'Add family member';
+    ['fullName','birth','death','house','bio','island'].forEach(id => $(id).value = (id === 'fullName' ? person?.name : person?.[id]) || '');
     const fields = { dhivehiName:'dhivehi_name', alternativeNames:'alternative_names', nickname:'nickname', gender:'gender', birthPrecision:'birth_precision', birthPlace:'birth_place', nationality:'nationality', atoll:'atoll', currentIsland:'current_island', currentHouseName:'current_house_name', historicalHouseNames:'historical_house_names', occupation:'occupation', education:'education', notes:'notes', livingStatus:'living_status', privacyLevel:'privacy_level' };
     Object.entries(fields).forEach(([input, key]) => { if ($(input)) $(input).value = person?.[key] || $(input).options?.[0]?.value || ''; });
-    $('photo').value = ''; $('relation').value = QUICK_RELATIONS[quickKind]?.type || ''; $('relation').disabled = Boolean(person) || !state.selected; $('relationLabel').classList.toggle('hidden', Boolean(person)); $('personError').textContent = '';
+    $('photo').value = ''; $('relation').value = QUICK_RELATIONS[quickKind]?.type || ''; $('relation').disabled = Boolean(person) || !state.selected; $('relationLabel').classList.toggle('hidden', Boolean(person) || Boolean(quickKind)); $('personError').textContent = '';
     if (QUICK_RELATIONS[quickKind]?.gender) $('gender').value = QUICK_RELATIONS[quickKind].gender;
     $('personDialog').showModal();
   }
