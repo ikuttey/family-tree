@@ -335,7 +335,9 @@
     return dialog;
   }
 
+  let authGeneration = 0, archiveLoad = null, treeGeneration = 0;
   function setSignedOut() {
+    authGeneration++; treeGeneration++; archiveLoad = null; state.graph = null; state.editing = null; state.highlightIds.clear(); state.highlightLinks.clear(); state.collapsed.clear(); document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
     notificationScope=''; notificationItems=[]; if ($('notificationsNav')) $('notificationsNav').textContent='Notifications';
     if (state.channel && db) { const channel = state.channel; state.channel = null; setTimeout(() => db.removeChannel(channel).catch(() => {}), 0); }
     if ($('account')) $('account').textContent = 'Sign in';
@@ -363,12 +365,12 @@
     $('email').disabled = mode === 'reset';
     $('authSubmit').classList.remove('hidden'); $('authSwitch').classList.toggle('hidden', mode === 'reset'); $('signOut').classList.add('hidden'); $('changePassword').classList.add('hidden'); $('deleteAccount')?.classList.add('hidden');
     $('authError').textContent = '';
-    $('authDialog').showModal();
+    if (!$('authDialog').open) $('authDialog').showModal();
   }
   function showAccount() {
     $('authTitle').textContent = 'Your account'; $('authDescription').textContent = state.user.email || 'Signed-in account';
     $('displayNameLabel').classList.add('hidden'); $('email').value = state.user.email || ''; $('email').disabled = true; $('password').disabled = false; $('password').value = '';
-    $('authSubmit').classList.add('hidden'); $('authSwitch').classList.add('hidden'); $('signOut').classList.remove('hidden'); $('changePassword').classList.remove('hidden'); $('authError').textContent = ''; $('authDialog').showModal();
+    $('authSubmit').classList.add('hidden'); $('authSwitch').classList.add('hidden'); $('signOut').classList.remove('hidden'); $('changePassword').classList.remove('hidden'); $('authError').textContent = ''; if (!$('authDialog').open) $('authDialog').showModal();
     $('deleteAccount')?.classList.remove('hidden');
   }
   async function changePassword() { const password = $('password').value; if (password.length < 8) { $('authError').textContent = 'Use at least 8 characters for a new password.'; return; } const result = await db.auth.updateUser({ password }); $('authError').textContent = result.error ? result.error.message : 'Password changed successfully.'; if (!result.error) $('password').value = ''; }
@@ -401,11 +403,16 @@
   }
 
   async function loadTrees(openId = null) {
+    if (archiveLoad && !openId) return archiveLoad;
+    const pending = loadTreesInternal(openId); archiveLoad = pending;
+    try { return await pending; } finally { if (archiveLoad === pending) archiveLoad = null; }
+  }
+  async function loadTreesInternal(openId = null) {
     if (!state.user) return;
     $('tree').replaceChildren(Object.assign(document.createElement('div'), {className:'empty',textContent:'Signed in. Loading your family archive…'}));
     $('account').textContent = `Signed in · ${state.user.email || 'Account'}`;
     try {
-      state.trees = await fetchPaged(() => db.from('family_trees').select('id,name,owner_id,created_at,deleted_at').is('deleted_at', null).order('created_at').order('id'));
+      const generation = authGeneration; const trees = await fetchPaged(() => db.from('family_trees').select('id,name,owner_id,created_at,deleted_at').is('deleted_at', null).order('created_at').order('id')); if (generation !== authGeneration || !state.user) return; state.trees = trees;
     } catch (error) {
       requireSchema(error);
       return;
@@ -416,10 +423,11 @@
   }
 
   async function loadTree(treeId) {
-    if (state.channel) await db.removeChannel(state.channel);
+    const generation = ++treeGeneration; const userId = state.user?.id; if (!userId) return; if (state.channel) { const channel = state.channel; state.channel = null; db.removeChannel(channel).catch(console.warn); }
+    state.role = null; state.people = []; state.links = []; state.selected = null; $('addPerson').disabled = true;
     state.tree = state.trees.find(tree => tree.id === treeId) || state.trees[0];
     if (!state.tree) { renderArchives(); return; }
-    const membership = await db.from('tree_members').select('role').eq('tree_id', state.tree.id).eq('user_id', state.user.id).single(); if (membership.error) { requireSchema(membership.error); return; } state.role = membership.data.role; render(); $('addPerson').disabled = !editable(); $('account').textContent = `Signed in · ${state.user.email || 'Account'}`;
+    const membership = await db.from('tree_members').select('role').eq('tree_id', state.tree.id).eq('user_id', state.user.id).single(); if (generation !== treeGeneration || state.user?.id !== userId) return; if (membership.error) { requireSchema(membership.error); return; } state.role = membership.data.role; render(); $('addPerson').disabled = !editable(); $('account').textContent = `Signed in · ${state.user.email || 'Account'}`;
     const queries = await Promise.all([
       Promise.resolve(membership),
       fetchPaged(() => db.from('people').select('*').eq('tree_id', state.tree.id).is('deleted_at', null).order('created_at').order('id')),
@@ -429,12 +437,14 @@
       fetchPaged(() => db.from('media_assets').select('*').eq('tree_id', state.tree.id).is('deleted_at', null).order('created_at', { ascending: false }).order('id')),
       fetchPaged(() => db.from('media_tags').select('media_id,person_id,created_by').order('media_id').order('person_id')).catch(error => { console.warn(error); return []; })
     ]);
+    if (generation !== treeGeneration || state.user?.id !== userId) return;
     const failure = queries.find(result => result?.error);
     if (failure) { requireSchema(failure.error); return; }
     state.role = queries[0].data.role; state.people = queries[1] || []; state.links = queries[2] || []; state.members = queries[3] || []; state.events = queries[4] || []; state.media = queries[5] || []; const mediaIds = new Set(state.media.map(item => item.id)); state.tags = (queries[6] || []).filter(tag => mediaIds.has(tag.media_id));
     state.graph = relationEngine?.buildGraph(state.people, state.links);
     if (state.members.length) { const profiles = await db.from('profiles').select('id,display_name').in('id', state.members.map(member => member.user_id)); if (!profiles.error) { const names = new Map(profiles.data.map(profile => [profile.id, profile])); state.members.forEach(member => { member.profiles = names.get(member.user_id); }); } }
     await hydrateMediaUrls();
+    if (generation !== treeGeneration || state.user?.id !== userId) return;
     $('search').disabled = false; $('addPerson').disabled = !editable(); $('membersNav').classList.toggle('hidden', !admin()); $('connectionsNav')?.classList.toggle('hidden', !admin()); $('account').textContent = `Signed in · ${state.user.email || 'Account'}`;
     notify(`${state.tree.name} · ${state.role}`, 'success'); render(); try { subscribe(); } catch (error) { console.warn(error); }
   }
@@ -827,7 +837,7 @@
 
   function wire() {
     injectStyles(); ensureDialogs();
-    $('account').onclick = () => state.user ? showAccount() : showAuth(); $('signOut').onclick = async () => { const result = await db.auth.signOut(); if (result.error) text('authError', result.error.message); else $('authDialog').close(); };
+    $('account').onclick = () => state.user ? showAccount() : showAuth(); $('signOut').onclick = async () => { const result = await db.auth.signOut(); if (result.error) text('authError', result.error.message); else { setSignedOut(); if ($('authDialog').open) $('authDialog').close(); } };
     $('authSwitch').onclick = () => showAuth(state.authMode === 'signup' ? 'signin' : 'signup'); $('authForm').onsubmit = event => submitAuth(event).catch(showError);
     $('addPerson').onclick = () => { try { openPerson(); } catch (error) { showError(error); alert(error.message || 'Unable to open person form'); } }; $('personCancel').onclick = () => $('personDialog').close(); $('personForm').onsubmit = event => savePerson(event).catch(showError);
     $('linkCancel').onclick = () => $('linkDialog').close(); $('linkForm').onsubmit = event => linkExisting(event).catch(showError); $('treeClose').onclick = () => $('treeDialog').close(); $('treeForm').onsubmit = event => manageTree(event).catch(showError); $('membersClose').onclick = () => $('membersDialog').close();
@@ -850,8 +860,8 @@
 
   async function init() {
     setSignedOut(); if (!configured) return; wire();
-    db.auth.onAuthStateChange((event, session) => { const previousUser = state.user?.id; state.session = session; state.user = session?.user || null; if (session) $('account').textContent = `Signed in · ${session.user.email || 'Account'}`; if (event === 'PASSWORD_RECOVERY') { showAuth('reset'); return; } if (!session) { setSignedOut(); return; } if (event === 'INITIAL_SESSION' || (previousUser === session.user.id && state.schemaReady)) return; setTimeout(() => { if (state.user?.id === session.user.id) loadTrees().catch(requireSchema); }, 0); });
-    const sessionResult = await db.auth.getSession(); state.session = sessionResult.data.session; state.user = state.session?.user || null; if (state.user) await loadTrees();
+    db.auth.onAuthStateChange((event, session) => { const previousUser = state.user?.id; if (previousUser && session && previousUser !== session.user.id) setSignedOut(); state.session = session; state.user = session?.user || null; if (session) $('account').textContent = `Signed in · ${session.user.email || 'Account'}`; if (event === 'PASSWORD_RECOVERY') { showAuth('reset'); return; } if (!session) { setSignedOut(); return; } if (event === 'INITIAL_SESSION' || (previousUser === session.user.id && state.schemaReady)) return; setTimeout(() => { if (state.user?.id === session.user.id) loadTrees().catch(requireSchema); }, 0); });
+    const sessionResult = await db.auth.getSession(); if (sessionResult.error) throw sessionResult.error; if (state.authMode === 'reset') return; state.session = sessionResult.data.session; state.user = state.session?.user || null; if (state.user) await loadTrees();
   }
 
   let renewingPhotos = false;
