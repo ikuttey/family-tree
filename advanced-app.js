@@ -391,7 +391,7 @@
   async function submitAuth(event) {
     event.preventDefault(); if (!db) { $('authError').textContent = 'Supabase is not configured.'; return; }
     const email = $('email').value.trim(); const password = $('password').value; let result;
-    if (state.authMode === 'signup') result = await db.auth.signUp({ email, password, options: { data: { display_name: $('displayName').value.trim() || email.split('@')[0] } } });
+    if (state.authMode === 'signup') result = await db.auth.signUp({ email, password, options: { emailRedirectTo: `${location.origin}${location.pathname}`, data: { display_name: $('displayName').value.trim() || email.split('@')[0] } } });
     else if (state.authMode === 'reset') result = await db.auth.updateUser({ password });
     else result = await db.auth.signInWithPassword({ email, password });
     if (result.error) { $('authError').textContent = result.error.message; return; }
