@@ -647,8 +647,8 @@
     }
     else result = await db.from('people').insert({ ...values, tree_id: state.tree.id, created_by: state.user.id }).select().single();
     if (result.error) { text('personError', result.error.message); return; }
-    const person = result.data; const file = $('photo').files[0];
-    if (file) { if (file.size > 3_000_000 || !['image/jpeg','image/png','image/webp'].includes(file.type)) { text('personError', 'Use a JPG, PNG, or WebP image smaller than 3 MB.'); return; } const path = `${state.tree.id}/${person.id}/primary-${crypto.randomUUID()}.${file.type.split('/')[1]}`; const upload = await db.storage.from('family-photos').upload(path, file, { upsert: false, contentType: file.type }); if (upload.error) { text('personError', upload.error.message); return; } const photo = await db.from('people').update({ photo_path: path }).eq('id', person.id).select().single(); if (photo.error) { text('personError', photo.error.message); return; } }
+    const person = result.data; state.editing = person.id; const file = $('photo').files[0];
+    if (file) { if (file.size > 3_000_000 || !['image/jpeg','image/png','image/webp'].includes(file.type)) { text('personError', 'Use a JPG, PNG, or WebP image smaller than 3 MB.'); return; } const path = `${state.tree.id}/${person.id}/profile/primary-${crypto.randomUUID()}.${file.type.split('/')[1]}`; const upload = await db.storage.from('family-photos').upload(path, file, { upsert: false, contentType: file.type }); if (upload.error) { text('personError', 'Profile saved, but photograph upload failed: ' + upload.error.message); await loadTree(state.tree.id); return; } const photo = await db.from('people').update({ photo_path: path }).eq('id', person.id).select().single(); if (photo.error) { text('personError', photo.error.message); return; } }
     if (!current && state.selected && $('relation').value) await createRelationshipForNewPerson(person.id, $('relation').value, state.selected);
     $('personDialog').close(); state.selected = person.id; await loadTree(state.tree.id);
   }
