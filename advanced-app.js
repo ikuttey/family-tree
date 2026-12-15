@@ -512,36 +512,20 @@
     return Object.fromEntries([...ids].map(id=>[id,levels.get(root(id))||0]));
   }
   function orderFamilyRows(rows, levels) {
-    const partners = new Map(), parents = new Map();
-    for (const link of state.links) {
-      if (link.deleted_at) continue;
-      const a = link.parent_id, b = link.child_id;
-      if (SYMMETRIC_TYPES.has(link.relationship_type) && levels[a] === levels[b]) {
-        if (!partners.has(a)) partners.set(a, []);
-        if (!partners.has(b)) partners.set(b, []);
-        partners.get(a).push(b); partners.get(b).push(a);
-      } else if (PARENT_TYPES.has(link.relationship_type)) {
-        if (!parents.has(b)) parents.set(b, []);
-        parents.get(b).push(a);
-      }
-    }
-    const ranks = new Map();
-    for (const level of Object.keys(rows).map(Number).sort((a,b) => a-b)) {
-      const row = rows[level], byId = new Map(row.map(p => [p.id,p]));
-      const score = p => { const values = (parents.get(p.id)||[]).filter(id => ranks.has(id)).map(id => ranks.get(id)); return values.length ? values.reduce((a,b)=>a+b,0)/values.length : Infinity; };
-      row.sort((a,b) => (score(a)-score(b)) || safe(a.birth).localeCompare(safe(b.birth)) || safe(a.name).localeCompare(safe(b.name)) || a.id.localeCompare(b.id));
-      const seen = new Set(), ordered = [];
-      for (const person of row) {
-        if (seen.has(person.id)) continue;
-        const queue = [person.id]; seen.add(person.id);
-        for (let i=0;i<queue.length;i++) {
-          const id = queue[i]; ordered.push(byId.get(id));
-          for (const partner of partners.get(id)||[]) if (byId.has(partner) && !seen.has(partner)) { seen.add(partner); queue.push(partner); }
-        }
-      }
-      rows[level] = ordered;
-      if(level>0){for(let pass=0;pass<2;pass++){for(let i=0;i<ordered.length-1;i++){const a=ordered[i],b=ordered[i+1];if((partners.get(a.id)||[]).includes(b.id)&&score(a)>score(b)){ordered[i]=b;ordered[i+1]=a;}}}}
-      ordered.forEach((p,i) => ranks.set(p.id,i-(ordered.length-1)/2));
+    const ids=new Set(Object.values(rows).flat().map(p=>p.id)),links=validatedPreviewLinks(ids);
+    const parents=new Map(),partners=new Map(),children=new Map();
+    const add=(map,a,b)=>{if(!map.has(a))map.set(a,[]);map.get(a).push(b);};
+    for(const l of links){if(PARENT_TYPES.has(l.relationship_type)){add(parents,l.child_id,l.parent_id);add(children,l.parent_id,l.child_id);}else if(l.relationship_type==='spouse'){add(partners,l.parent_id,l.child_id);add(partners,l.child_id,l.parent_id);}}
+    const ranks=new Map();
+    for(const level of Object.keys(rows).map(Number).sort((a,b)=>a-b)){
+      const row=rows[level],byId=new Map(row.map(p=>[p.id,p]));
+      const score=p=>{const values=(parents.get(p.id)||[]).filter(id=>ranks.has(id)).map(id=>ranks.get(id));return values.length?values.reduce((a,b)=>a+b,0)/values.length:Infinity;};
+      row.sort((a,b)=>(score(a)-score(b))||a.name.localeCompare(b.name));
+      const seen=new Set(),blocks=[];
+      for(const p of row){if(seen.has(p.id))continue;const block=[p];seen.add(p.id);for(let i=0;i<block.length;i++)for(const id of partners.get(block[i].id)||[])if(byId.has(id)&&!seen.has(id)){seen.add(id);block.push(byId.get(id));}block.sort((a,b)=>(score(a)-score(b))||a.name.localeCompare(b.name));blocks.push(block);}
+      const cost=order=>{const pos=new Map(order.map((p,i)=>[p.id,i]));let total=0;for(const p of order){const target=score(p);if(Number.isFinite(target))total+=Math.abs(pos.get(p.id)-(order.length-1)/2-target);for(const id of partners.get(p.id)||[])if(pos.has(id))total+=2*Math.max(0,Math.abs(pos.get(p.id)-pos.get(id))-1);}return total;};
+      let ordered=blocks.flat();for(let pass=0;pass<4;pass++){let improved=false;for(let i=0;i<blocks.length-1;i++){const trial=blocks.slice();[trial[i],trial[i+1]]=[trial[i+1],trial[i]];const next=trial.flat();if(cost(next)<cost(ordered)){[blocks[i],blocks[i+1]]=[blocks[i+1],blocks[i]];ordered=next;improved=true;}}if(!improved)break;}
+      rows[level]=ordered;ordered.forEach((p,i)=>ranks.set(p.id,i-(ordered.length-1)/2));
     }
   }
   function render() {
@@ -589,14 +573,14 @@
       if(biological.length===2) {
         const [one,two]=biological, joint=marriages.get(pairKey(one.parent_id,two.parent_id));
         if(joint && b[1]>joint[1]+62) {
-          const mid=(joint[1]+62+b[1])/2 + (b[0]%3)*5;
+          const mid=(joint[1]+62+b[1])/2;
           draw(`M${joint[0]} ${joint[1]} V${mid} H${b[0]+72} V${b[1]}`,'#4b9c91',false,'Shared biological parents',state.highlightLinks.has(one.id)||state.highlightLinks.has(two.id));
           used.add(one.id); used.add(two.id);
         }
       }
       for(const link of group) {
         if(used.has(link.id)) continue;
-        const a=positions[link.parent_id], mid=(a[1]+124+b[1])/2 + ((a[0]/165)%4)*9;
+        const a=positions[link.parent_id], mid=a[1]+124+12+((Math.round(a[0]/165)%5)*8);
         draw(`M${a[0]+72} ${a[1]+124} V${mid} H${b[0]+72} V${b[1]}`,'#4b9c91',link.relationship_type!=='parent',TYPE_LABELS[link.relationship_type]||link.relationship_type,state.highlightLinks.has(link.id));
       }
     }
