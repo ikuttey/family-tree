@@ -605,14 +605,25 @@
       }
     }
     svg.setAttribute('aria-hidden', 'true');
-    if (editable() && positions[state.selected]) {
-      const focus=people.find(p=>p.id===state.selected), [x,y]=positions[focus.id];
-      const parents=state.links.filter(l=>!l.deleted_at&&l.relationship_type==='parent'&&l.child_id===focus.id).map(l=>people.find(p=>p.id===l.parent_id)).filter(Boolean);
-      const actions=[...(!parents.some(p=>p.gender==='male')?[['Father','father']]:[]),...(!parents.some(p=>p.gender==='female')?[['Mother','mother']]:[]),['Brother','brother'],['Sister','sister'],['Spouse','spouse'],['Son','son'],['Daughter','daughter']];
-      const panel=document.createElement('div');panel.style.cssText='position:absolute;left:12px;top:8px;right:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px;background:#10262e;border:1px solid #36565d;border-radius:12px;';panel.append(Object.assign(document.createElement('b'),{textContent:'Add relatives of '+focus.name}));
-      for(const [label,kind] of actions)panel.append(makeButton('+ Add '+label,()=>openPerson(null,kind)));
-      panel.append(makeButton('+ Add more siblings',()=>{const choice=prompt('Add a brother or sister?','brother');if(choice&&['brother','sister'].includes(choice.toLowerCase().trim()))openPerson(null,choice.toLowerCase().trim());}));
-      tree.append(panel);const shift=panel.offsetHeight+25;svg.style.top=shift+'px';tree.querySelectorAll('.person').forEach(card=>card.style.top=(parseFloat(card.style.top)+shift)+'px');people.forEach(p=>{if(p._y!=null)p._y+=shift;});tree.style.height=(height+shift)+'px';
+    if (positions[state.selected]) {
+      const focus=people.find(p=>p.id===state.selected);
+      const parentsOf=id=>state.links.filter(l=>!l.deleted_at&&PARENT_TYPES.has(l.relationship_type)&&l.child_id===id).map(l=>people.find(p=>p.id===l.parent_id)).filter(Boolean);
+      const spousesOf=id=>state.links.filter(l=>!l.deleted_at&&l.relationship_type==='spouse'&&(l.parent_id===id||l.child_id===id)).map(l=>people.find(p=>p.id===(l.parent_id===id?l.child_id:l.parent_id))).filter(Boolean);
+      const parents=parentsOf(focus.id),father=parents.find(p=>p.gender==='male'),mother=parents.find(p=>p.gender==='female');
+      const panel=document.createElement('section');panel.style.cssText='position:absolute;left:12px;top:8px;right:12px;padding:12px;background:#10262e;border:1px solid #36565d;border-radius:12px;';
+      panel.append(Object.assign(document.createElement('h3'),{textContent:'Build your family tree'}));
+      const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;text-align:center;';
+      const slot=(label,p,target,kind,span=1)=>{const cell=document.createElement('div');cell.style.cssText='grid-column:span '+span+';display:grid;gap:4px;';const btn=makeButton(p?p.name:'+ Add '+label,()=>{if(p){state.selected=p.id;render();}else if(target&&editable()){state.selected=target.id;openPerson(null,kind);}});btn.disabled=!p&&(!target||!editable());btn.style.cssText='min-height:52px;white-space:normal;border:1px '+(p?'solid':'dashed')+' #59958f;';cell.append(btn,Object.assign(document.createElement('small'),{textContent:label}));grid.append(cell);};
+      const fp=father?parentsOf(father.id):[],mp=mother?parentsOf(mother.id):[];
+      slot('Paternal grandfather',fp.find(p=>p.gender==='male'),father,'father');slot('Paternal grandmother',fp.find(p=>p.gender==='female'),father,'mother');slot('Maternal grandfather',mp.find(p=>p.gender==='male'),mother,'father');slot('Maternal grandmother',mp.find(p=>p.gender==='female'),mother,'mother');
+      slot('Father',father,focus,'father',2);slot('Mother',mother,focus,'mother',2);
+      const row=(label,items,kind)=>{const box=document.createElement('div');box.style.cssText='grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;border-top:1px solid #36565d;padding-top:8px;';box.append(Object.assign(document.createElement('b'),{textContent:label}));for(const p of items)box.append(makeButton(p.name,()=>{state.selected=p.id;render();}));if(kind&&editable())box.append(makeButton('+ Add '+kind,()=>openPerson(null,kind.toLowerCase())));grid.append(box);return box;};
+      const otherPartners=[...new Map([...(father?spousesOf(father.id):[]),...(mother?spousesOf(mother.id):[])].filter(p=>!parents.some(q=>q.id===p.id)).map(p=>[p.id,p])).values()];if(otherPartners.length)row('Parent’s spouse',otherPartners);
+      const center=document.createElement('div');center.style.cssText='grid-column:1/-1;background:#20554f;padding:14px;border-radius:8px;font-weight:bold;';center.textContent=focus.name;grid.append(center);
+      row('Spouse',spousesOf(focus.id),'Spouse');
+      const siblings=people.filter(p=>p.id!==focus.id&&parentsOf(p.id).some(q=>parents.some(parent=>parent.id===q.id)));const sr=row('Siblings',siblings);if(editable())sr.append(makeButton('+ Add Brother',()=>openPerson(null,'brother')),makeButton('+ Add Sister',()=>openPerson(null,'sister')));
+      const children=people.filter(p=>parentsOf(p.id).some(q=>q.id===focus.id));const cr=row('Children',children);if(editable())cr.append(makeButton('+ Add Son',()=>openPerson(null,'son')),makeButton('+ Add Daughter',()=>openPerson(null,'daughter')));
+      panel.append(grid);tree.append(panel);const shift=panel.offsetHeight+25;svg.style.top=shift+'px';tree.querySelectorAll('.person').forEach(card=>card.style.top=(parseFloat(card.style.top)+shift)+'px');people.forEach(p=>{if(p._y!=null)p._y+=shift;});tree.style.height=(height+shift)+'px';
     }
     detail(); applyZoom(); renderMiniMap();
   }
