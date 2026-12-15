@@ -540,6 +540,7 @@
         }
       }
       rows[level] = ordered;
+      if(level>0){for(let pass=0;pass<2;pass++){for(let i=0;i<ordered.length-1;i++){const a=ordered[i],b=ordered[i+1];if((partners.get(a.id)||[]).includes(b.id)&&score(a)>score(b)){ordered[i]=b;ordered[i+1]=a;}}}}
       ordered.forEach((p,i) => ranks.set(p.id,i-(ordered.length-1)/2));
     }
   }
@@ -553,7 +554,7 @@
     orderFamilyRows(rows, levels);
     const width = Math.max(700, ...Object.values(rows).map(row => row.length * 165 + 60)); const height = Math.max(580, (Math.max(0, ...Object.keys(rows).map(Number)) + 1) * 180 + 60); tree.style.width = `${width}px`; tree.style.height = `${height}px`;
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('width', width); svg.setAttribute('height', height); svg.style.position = 'absolute'; tree.append(svg);
-    Object.entries(rows).forEach(([level, row]) => row.forEach((person, index) => { const x = (width - row.length * 165) / 2 + index * 165 + 15; const y = 35 + Number(level) * 180; person._x = x; person._y = y; positions[person.id] = [x, y]; const card = document.createElement('div'); card.className = `person${state.selected === person.id ? ' active' : ''}${state.highlightIds.has(person.id) ? ' path-highlight' : ''}`; card.style.contentVisibility = 'auto'; card.style.containIntrinsicSize = '145px 124px'; card.style.left = `${x}px`; card.style.top = `${y}px`; card.title = person.dhivehi_name || person.name; card.setAttribute('role', 'button'); card.tabIndex = 0; card.setAttribute('aria-label', `Open profile for ${person.name}`); const image = person.photo_url ? Object.assign(document.createElement('img'), { src: person.photo_url, alt: person.name }) : Object.assign(document.createElement('div'), { textContent: safe(person.name).slice(0, 1).toUpperCase() }); image.className = 'avatar'; if (image.tagName === 'IMG') { image.loading = 'lazy'; image.decoding = 'async'; } image.setAttribute('aria-hidden', 'true'); card.append(image, Object.assign(document.createElement('b'), { textContent: person.name }), Object.assign(document.createElement('small'), { textContent: (person.id===state.selected?'Selected profile':relationDescription(state.selected,person.id,null)) })); const select = () => { state.selected = person.id; render(); }; card.onclick = select; card.onkeydown = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(); } }; tree.append(card); }));
+    Object.entries(rows).forEach(([level, row]) => row.forEach((person, index) => { const x = (width - row.length * 165) / 2 + index * 165 + 15; const y = 35 + Number(level) * 180; person._x = x; person._y = y; positions[person.id] = [x, y]; const card = document.createElement('div'); card.className = `person${state.selected === person.id ? ' active' : ''}${state.highlightIds.has(person.id) ? ' path-highlight' : ''}`; card.style.contentVisibility = 'auto'; card.style.containIntrinsicSize = '145px 124px'; card.style.left = `${x}px`; card.style.top = `${y}px`; card.title = person.dhivehi_name || person.name; card.setAttribute('role', 'button'); card.tabIndex = 0; card.setAttribute('aria-label', `Open profile for ${person.name}`); const image = person.photo_url ? Object.assign(document.createElement('img'), { src: person.photo_url, alt: person.name }) : Object.assign(document.createElement('div'), { textContent: safe(person.name).slice(0, 1).toUpperCase() }); image.className = 'avatar'; if (image.tagName === 'IMG') { image.loading = 'lazy'; image.decoding = 'async'; } image.setAttribute('aria-hidden', 'true'); card.append(image, Object.assign(document.createElement('b'), { textContent: person.name }), Object.assign(document.createElement('small'), { textContent: (person.id===state.selected?'Selected profile':relationDescription(state.selected,person.id,null).replace('Connected through marriage or in-law relationships','In-law').replace('Connected through marriage or in-laws','In-law')) })); const select = () => { state.selected = person.id; render(); }; card.onclick = select; card.onkeydown = event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(); } }; tree.append(card); }));
     const ns = 'http://www.w3.org/2000/svg';
     const links = previewLinks.filter(link => positions[link.parent_id] && positions[link.child_id]);
     const marriages = new Map();
@@ -588,14 +589,14 @@
       if(biological.length===2) {
         const [one,two]=biological, joint=marriages.get(pairKey(one.parent_id,two.parent_id));
         if(joint && b[1]>joint[1]+62) {
-          const mid=(joint[1]+62+b[1])/2;
+          const mid=(joint[1]+62+b[1])/2 + (b[0]%3)*5;
           draw(`M${joint[0]} ${joint[1]} V${mid} H${b[0]+72} V${b[1]}`,'#4b9c91',false,'Shared biological parents',state.highlightLinks.has(one.id)||state.highlightLinks.has(two.id));
           used.add(one.id); used.add(two.id);
         }
       }
       for(const link of group) {
         if(used.has(link.id)) continue;
-        const a=positions[link.parent_id], mid=(a[1]+124+b[1])/2;
+        const a=positions[link.parent_id], mid=(a[1]+124+b[1])/2 + ((a[0]/165)%4)*9;
         draw(`M${a[0]+72} ${a[1]+124} V${mid} H${b[0]+72} V${b[1]}`,'#4b9c91',link.relationship_type!=='parent',TYPE_LABELS[link.relationship_type]||link.relationship_type,state.highlightLinks.has(link.id));
       }
     }
@@ -605,7 +606,7 @@
       const focus=people.find(p=>p.id===state.selected);
       const parentsOf=id=>state.links.filter(l=>!l.deleted_at&&PARENT_TYPES.has(l.relationship_type)&&l.child_id===id).map(l=>people.find(p=>p.id===l.parent_id)).filter(Boolean);
       const spousesOf=id=>state.links.filter(l=>!l.deleted_at&&l.relationship_type==='spouse'&&(l.parent_id===id||l.child_id===id)).map(l=>people.find(p=>p.id===(l.parent_id===id?l.child_id:l.parent_id))).filter(Boolean);
-      const parents=parentsOf(focus.id), biological=parents.filter(p=>state.links.some(l=>!l.deleted_at&&l.parent_id===p.id&&l.child_id===focus.id&&l.relationship_type==='parent')),father=biological.find(p=>p.gender==='male'),mother=biological.find(p=>p.gender==='female');
+      const parents=parentsOf(focus.id), biological=parents.filter(p=>state.links.some(l=>!l.deleted_at&&l.parent_id===p.id&&l.child_id===focus.id&&l.relationship_type==='parent')),father=biological.find(p=>p.gender==='male'),mother=biological.find(p=>p.gender==='female')||biological.find(p=>!p.gender&&father&&spousesOf(father.id).some(q=>q.id===p.id));
       const panel=document.createElement('section');panel.style.cssText='position:absolute;left:12px;top:8px;right:12px;padding:12px;background:#10262e;border:1px solid #36565d;border-radius:12px;';
       panel.append(Object.assign(document.createElement('h3'),{textContent:'Build your family tree'}));
       const grid=document.createElement('div');grid.style.cssText='display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;text-align:center;';
