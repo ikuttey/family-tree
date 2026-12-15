@@ -227,6 +227,8 @@
   }
 
   function setSignedOut() {
+    if (state.channel && db) { const channel = state.channel; state.channel = null; setTimeout(() => db.removeChannel(channel).catch(() => {}), 0); }
+    if ($('account')) $('account').textContent = 'Sign in';
     state.session = state.user = state.tree = state.role = null;
     state.trees = state.people = state.links = state.members = state.events = state.media = state.tags = [];
     state.selected = null; state.schemaReady = false;
@@ -325,7 +327,7 @@
     await Promise.all([...state.people, ...state.media].map(async item => {
       const path = item.photo_path || item.storage_path; if (!path) return;
       const result = await db.storage.from('family-photos').createSignedUrl(path, 3600);
-      if (!result.error) item.photo_url = result.data.signedUrl;
+      if (!result.error) { item.photo_url = result.data.signedUrl; item._photoExpiresAt = Date.now() + 3600000; }
     }));
   }
   async function refreshRealtime(table, payload) {
@@ -532,7 +534,7 @@
   function backupPayload() { return { version: 3, exported_at: new Date().toISOString(), tree: { name: state.tree?.name }, people: activePeople(), relationships: state.links.filter(link => !link.deleted_at), events: state.events.filter(item => !item.deleted_at), media: state.media.filter(item => !item.deleted_at).map(({ photo_url, ...item }) => item), media_tags: state.tags, privacy: 'visible-to-exporting-user' }; }
   function download(data, filename, type = 'application/octet-stream') { const blob = new Blob([data], { type }); const url = URL.createObjectURL(blob); const anchor = document.createElement('a'); anchor.href = url; anchor.download = filename; anchor.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
   function exportData() { if (!state.tree) return; download(JSON.stringify(backupPayload(), null, 2), `${state.tree.name.replace(/[^a-z0-9]+/gi,'-').toLowerCase()}-backup.json`, 'application/json'); }
-  async function exportZip() { if (!state.tree || !backupTools) return; const payload = backupPayload(); payload.media_files = {}; const entries = [{ name: 'backup.json', data: JSON.stringify(payload, null, 2) }]; for (const media of payload.media) { const source = state.media.find(item => item.id === media.id)?.photo_url; if (!source) continue; try { const response = await fetch(source); if (!response.ok) continue; const zipName = `media/${media.id}-${backupTools.safeName(media.title || 'memory')}`; payload.media_files[media.id] = zipName; entries.push({ name: zipName, data: new Uint8Array(await response.arrayBuffer()) }); } catch (error) { console.warn('Could not include media file', media.id, error); } } entries[0].data = JSON.stringify(payload, null, 2); download(backupTools.createZip(entries), `${state.tree.name.replace(/[^a-z0-9]+/gi,'-').toLowerCase()}-backup.zip`, 'application/zip'); }
+  async function exportZip() { if (!state.tree || !backupTools) return; const payload = backupPayload(); payload.media_files = {}; const entries = [{ name: 'backup.json', data: JSON.stringify(payload, null, 2) }]; for (const media of payload.media) { const source = state.media.find(item => item.id === media.id)?.photo_url; if (!source) throw Error('Backup incomplete: a media URL is unavailable. Reload the tree and retry.'); try { const response = await fetch(source); if (!response.ok) throw Error('Media download failed'); const zipName = `media/${media.id}-${backupTools.safeName(media.title || 'memory')}`; payload.media_files[media.id] = zipName; entries.push({ name: zipName, data: new Uint8Array(await response.arrayBuffer()) }); } catch (error) { throw Error('Backup cancelled: could not include media file ' + media.id + '. Retry after reloading the tree.'); } } entries[0].data = JSON.stringify(payload, null, 2); download(backupTools.createZip(entries), `${state.tree.name.replace(/[^a-z0-9]+/gi,'-').toLowerCase()}-backup.zip`, 'application/zip'); }
   function exportGedcom() { if (!state.tree || !backupTools) return; download(backupTools.exportGedcom(activePeople(), state.links), `${state.tree.name.replace(/[^a-z0-9]+/gi,'-').toLowerCase()}.ged`, 'application/x-gedcom'); }
   function exportCsv() { if (!state.tree || !backupTools) return; download(backupTools.csv(activePeople()), `${state.tree.name.replace(/[^a-z0-9]+/gi,'-').toLowerCase()}-people.csv`, 'text/csv;charset=utf-8'); }
   function exportSvg() { const tree = $('tree'); if (!tree || !state.tree || !tree.offsetWidth) return notify('Open a family tree before exporting SVG.', 'error'); const ns = 'http://www.w3.org/2000/svg'; const svg = document.createElementNS(ns, 'svg'); svg.setAttribute('xmlns', ns); svg.setAttribute('width', tree.offsetWidth); svg.setAttribute('height', tree.offsetHeight); const add = (tag, attrs, value = '') => { const element = document.createElementNS(ns, tag); Object.entries(attrs).forEach(([key, item]) => element.setAttribute(key, item)); if (value) element.textContent = value; svg.append(element); return element; }; state.links.filter(link => !link.deleted_at).forEach(link => { const a = state.people.find(person => person.id === link.parent_id), b = state.people.find(person => person.id === link.child_id); if (!a || !b || a._x == null || b._x == null) return; add('path', { d: SYMMETRIC_TYPES.has(link.relationship_type) ? `M${a._x+72} ${a._y+62} L${b._x+72} ${b._y+62}` : `M${a._x+72} ${a._y+124} V${(a._y+124+b._y)/2} H${b._x+72} V${b._y}`, stroke: SYMMETRIC_TYPES.has(link.relationship_type) ? '#9a6f43' : '#367d74', fill: 'none', 'stroke-width': 2 }); }); activePeople().filter(person => person._x != null).forEach(person => { add('rect', { x: person._x, y: person._y, width: 145, height: 124, rx: 16, fill: '#15313a', stroke: '#52666a' }); add('text', { x: person._x + 72, y: person._y + 78, fill: '#e7edf1', 'font-size': 14, 'text-anchor': 'middle' }, person.name); add('text', { x: person._x + 72, y: person._y + 98, fill: '#b4c7cd', 'font-size': 11, 'text-anchor': 'middle' }, person.birth || 'Birth year unknown'); }); download(new XMLSerializer().serializeToString(svg), `${state.tree.name.replace(/[^a-z0-9]+/gi,'-').toLowerCase()}.svg`, 'image/svg+xml'); }
@@ -544,8 +546,23 @@
     activePeople().filter(person => person._x != null).forEach(person => { roundedRect(person._x, person._y, 145, 124, 16); ctx.fillStyle = '#15313a'; ctx.fill(); ctx.strokeStyle = '#52666a'; ctx.stroke(); ctx.fillStyle = '#e7edf1'; ctx.font = '14px system-ui'; ctx.textAlign = 'center'; ctx.fillText(person.name, person._x + 72, person._y + 78, 132); ctx.fillStyle = '#b4c7cd'; ctx.font = '11px system-ui'; ctx.fillText(person.birth || 'Birth year unknown', person._x + 72, person._y + 98, 132); });
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png')); if (!blob) throw Error('The browser could not create a PNG.'); download(blob, `${state.tree.name.replace(/[^a-z0-9]+/gi,'-').toLowerCase()}-high-resolution.png`, 'image/png');
   }
-  function exportPdf() { if (!state.tree) return notify('Open a family tree before exporting PDF.', 'error'); const popup = window.open('', '_blank', 'noopener'); if (!popup) return notify('Allow pop-ups to save the family tree as PDF.', 'error'); popup.document.write(`<title>${safe(state.tree.name)} — PDF export</title><p>Use your browser's Print dialog and choose “Save as PDF”.</p>${$('tree').outerHTML}`); popup.document.close(); popup.focus(); popup.print(); }
-  function exportPrint() { if (!state.tree) return; const popup = window.open('', '_blank', 'noopener'); if (!popup) return notify('Allow pop-ups to print the family tree.', 'error'); popup.document.write(`<title>${safe(state.tree.name)}</title><style>body{font-family:Arial;color:#111}#tree{position:relative;width:${$('tree').offsetWidth}px;height:${$('tree').offsetHeight}px} .person{position:absolute;width:145px;height:124px;border:1px solid #333;padding:8px;text-align:center;overflow:hidden}.avatar{width:64px;height:64px;border-radius:50%;object-fit:cover}svg{position:absolute}</style>${$('tree').outerHTML}`); popup.document.close(); popup.focus(); popup.print(); }
+  function exportPdf() { exportPrint(); }
+  function exportPrint() {
+    if (!state.tree) return notify('Open a family tree before printing.', 'error');
+    const popup = window.open('', '_blank');
+    if (!popup) return notify('Allow pop-ups to print or save as PDF.', 'error');
+    popup.opener = null;
+    const doc = popup.document;
+    doc.title = state.tree.name;
+    const style = doc.createElement('style');
+    style.textContent = 'body{font-family:Arial;color:#111}#tree{position:relative;zoom:1!important}.person{position:absolute;width:145px;height:124px;border:1px solid #333;padding:8px;text-align:center;overflow:hidden;box-sizing:border-box}.avatar{width:64px;height:64px;border-radius:50%;object-fit:cover}svg{position:absolute}';
+    doc.head.append(style);
+    const heading = doc.createElement('h1'); heading.textContent = state.tree.name;
+    const tree = doc.importNode($('tree'), true);
+    tree.querySelectorAll('button').forEach(button => button.remove());
+    doc.body.replaceChildren(heading, tree);
+    Promise.all([...tree.querySelectorAll('img')].map(img => img.decode?.().catch(() => {}))).then(() => { popup.focus(); popup.print(); });
+  }
   function showExportDialog() { if (!state.tree) return notify('Open a family tree before exporting.', 'error'); $('exportDialog').showModal(); }
   async function prepareMediaFromZip(payload, zipFiles, idMap) {
     const result = { media: [], tags: [], uploaded: [], primaryPaths: new Map() };
@@ -619,9 +636,26 @@
 
   async function init() {
     setSignedOut(); if (!configured) return; wire();
-    db.auth.onAuthStateChange(async (event, session) => { state.session = session; state.user = session?.user || null; if (event === 'PASSWORD_RECOVERY') showAuth('reset'); else if (state.user) { try { await loadTrees(); } catch (error) { requireSchema(error); } } else setSignedOut(); });
+    db.auth.onAuthStateChange((event, session) => { const previousUser = state.user?.id; state.session = session; state.user = session?.user || null; if (event === 'PASSWORD_RECOVERY') { showAuth('reset'); return; } if (!session) { setSignedOut(); return; } if (event === 'INITIAL_SESSION' || (previousUser === session.user.id && state.schemaReady)) return; setTimeout(() => { if (state.user?.id === session.user.id) loadTrees().catch(requireSchema); }, 0); });
     const sessionResult = await db.auth.getSession(); state.session = sessionResult.data.session; state.user = state.session?.user || null; if (state.user) await loadTrees();
   }
 
+  let renewingPhotos = false;
+  async function renewPhotos() {
+    if (renewingPhotos || !state.user || !state.tree || document.hidden) return;
+    const items = [...state.people, ...state.media];
+    if (!items.some(item => (item.photo_path || item.storage_path) && (!item._photoExpiresAt || item._photoExpiresAt < Date.now() + 300000))) return;
+    renewingPhotos = true;
+    const treeId = state.tree.id;
+    const oldUrls = new Map(items.map(item => [item, item.photo_url]));
+    try {
+      await hydrateMediaUrls();
+      if (state.tree?.id !== treeId) return;
+      const replacements = new Map(items.filter(item => oldUrls.get(item) && item.photo_url).map(item => [oldUrls.get(item), item.photo_url]));
+      document.querySelectorAll('img[src],a[href],audio[src]').forEach(el => { const attr = el.tagName === 'A' ? 'href' : 'src'; const next = replacements.get(el.getAttribute(attr)); if (next) el.setAttribute(attr, next); });
+    } finally { renewingPhotos = false; }
+  }
+  setInterval(() => renewPhotos().catch(console.warn), 60000);
+  document.addEventListener('visibilitychange', () => renewPhotos().catch(console.warn));
   init().catch(requireSchema);
 })();
