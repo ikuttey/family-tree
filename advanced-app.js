@@ -605,6 +605,7 @@
       }
     }
     svg.setAttribute('aria-hidden', 'true');
+    try {
     if (positions[state.selected]) {
       const focus=people.find(p=>p.id===state.selected);
       const parentsOf=id=>state.links.filter(l=>!l.deleted_at&&PARENT_TYPES.has(l.relationship_type)&&l.child_id===id).map(l=>people.find(p=>p.id===l.parent_id)).filter(Boolean);
@@ -625,6 +626,7 @@
       const children=people.filter(p=>parentsOf(p.id).some(q=>q.id===focus.id));const cr=row('Children',children);if(editable())cr.append(makeButton('+ Add Son',()=>openPerson(null,'son')),makeButton('+ Add Daughter',()=>openPerson(null,'daughter')));
       panel.append(grid);tree.append(panel);const shift=panel.offsetHeight+25;svg.style.top=shift+'px';tree.querySelectorAll('.person').forEach(card=>card.style.top=(parseFloat(card.style.top)+shift)+'px');people.forEach(p=>{if(p._y!=null)p._y+=shift;});tree.style.height=(height+shift)+'px';
     }
+    } catch(error) { console.error('Family builder:',error); notify('Family builder could not load: '+error.message,'error'); }
     detail(); applyZoom(); renderMiniMap();
   }
   function detail() {
@@ -699,7 +701,7 @@
   function ancestors(id) { return relationEngine?.ancestors(state.graph, id) || new Map([[id, 0]]); }
   function shortestPath(from, to) { return relationEngine?.shortestPath(state.graph, from, to) || null; }
   function relationDescription(a, b, path) {
-    return relationEngine?.relationship(state.graph, state.people, a, b)?.label || (path ? 'Recorded family connection' : 'No recorded relationship');
+    try { return (state.graph && relationEngine?.relationship(state.graph, state.people, a, b)?.label) || (path ? 'Recorded family connection' : 'No recorded relationship'); } catch(error) { console.warn('Relationship label:',error); return 'Family member'; }
   }
   function openCalculator(person = null) { const options = activePeople(); ['calcA','calcB'].forEach((id, index) => { const select = $(id); select.replaceChildren(); options.forEach(item => select.append(Object.assign(document.createElement('option'), { value: item.id, textContent: item.name }))); if (person && index === 0) select.value = person.id; }); if (person && options.length > 1) $('calcB').value = options.find(item => item.id !== person.id)?.id || ''; $('calcResult').dataset.calculated='false'; $('calcResult').textContent = 'Select two people and calculate.'; $('calculatorDialog').showModal(); }
   document.addEventListener('family-language-change',()=>{if($('calculatorDialog')?.open && $('calcA')?.value && $('calcB')?.value && $('calcResult')?.dataset.calculated==='true')calculateRelationship({preventDefault(){}});});
